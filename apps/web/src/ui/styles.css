@@ -425,6 +425,8 @@ html:has(.workspace) { font-size: 100%; }
 .workspace .wf-card .nav { margin: .75rem 0 0; justify-content: flex-start; align-items: center; gap: .5rem; }
 .workspace .wf-card .notice .nav { margin-top: .3rem; }
 .wf-saved { font-size: .875rem; margin: .8rem 0 0; }
+.wf-model-note { margin: .6rem 0 0; font-size: .875rem; }
+.wf-model-note .btn { margin-left: .25rem; }
 .ws-empty { max-width: 34rem; padding: 1rem 0; }
 .ws-empty h3 { font-size: 1.25rem; margin-bottom: .4rem; }
 .ws-empty p { color: var(--muted); }

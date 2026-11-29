@@ -93,6 +93,27 @@ const CZECH = `<!doctype html><html lang="cs"><head><title>Žádost</title></hea
   <p><label for="jmeno">Jméno</label><input id="jmeno"></p>
   <p><label for="ucel">Účel pobytu</label><input id="ucel"></p></form></body></html>`;
 
+describe("the model note", () => {
+  it("is said once per step, below the fields, with a Download button when the model can be downloaded", async () => {
+    const { host } = await open(CZECH);
+    const download = vi.fn(async () => undefined);
+    await render(<Wayfill host={host as never} settings={settings} model={{ ...model, state: "downloadable", download } as never} onShowOriginal={() => undefined} />);
+    const notes = el.querySelectorAll('[data-testid="suggest-note"]');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.closest(".field")).toBeNull(); // not under a field
+    expect(notes[0]!.textContent).not.toContain("from the menu");
+    await click(q("suggest-download"));
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no Download when there is nothing to download, and still says why", async () => {
+    const { host } = await open(CZECH);
+    await render(wayfill(host));
+    expect(el.querySelectorAll('[data-testid="suggest-note"]')).toHaveLength(1);
+    expect(q("suggest-download")).toBeNull();
+  });
+});
+
 describe("the script check (S3)", () => {
   it("Cyrillic on a Czech form never reaches writeValues: the step stays, with one sentence beside the field", async () => {
     const { doc, host, writes } = await open(CZECH);

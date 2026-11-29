@@ -82,7 +82,7 @@ export function originChip(o: Extract<Origin, { kind: "cache" | "basic" }>): { t
 
 function modelNote(state: LocalModel["state"]): string {
   switch (state) {
-    case "downloadable": return "Suggestions need the model on this device. Download it from the menu, or type your answers.";
+    case "downloadable": return "Suggestions and checks of your answers need the model on this device. Download it, or type your answers.";
     case "downloading": return "The model on this device is still downloading. Suggestions will work when it is ready.";
     case "checking": return "Checking whether suggestions can run on this device.";
     default: return AI_WORDS["device-only"];
@@ -1126,15 +1126,13 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                         <PageError text={errors.fields[f.fieldId]!.text} lang={errLang(errors.fields[f.fieldId]!)} fieldId={f.fieldId}
                           explained={explained[errorKey(readerLang, f.fieldId, errors.fields[f.fieldId]!.text)]} note={note} testId="field-error" />
                       )}
-                      {f.kind !== "file" && f.kind !== "checkbox" && (
+                      {f.kind !== "file" && f.kind !== "checkbox" && (localReady || growing[f.fieldId] !== undefined || !!aid[f.fieldId]) && (
                         <div className="field-tools">
-                          {localReady ? (
+                          {localReady && (
                             <>
                               {hasProfile && <button type="button" className="btn btn-small" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
                               {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-small" onClick={() => void check(f)}>Check this answer</button>}
                             </>
-                          ) : (
-                            <small className="muted" data-testid="suggest-note">{modelNote(model.state)}</small>
                           )}
                           {growing[f.fieldId] !== undefined
                             ? <span className="muted" aria-busy="true" data-testid="suggest-growing">Suggesting: {growing[f.fieldId]}</span>
@@ -1144,6 +1142,15 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     </div>
                   ))}
                 </div>
+                {/* Why suggestions and checks cannot run: said once per step, below its fields (never under each one). */}
+                {!localReady && stepFields.some((f) => f.kind !== "file" && f.kind !== "checkbox") && (
+                  <p className="muted wf-model-note" data-testid="suggest-note">
+                    {modelNote(model.state)}
+                    {model.state === "downloadable" && (
+                      <>{" "}<button type="button" className="btn btn-small" onClick={() => void model.download()} data-testid="suggest-download">Download</button></>
+                    )}
+                  </p>
+                )}
                 {problem && (
                   <div className="notice notice-warn" role="alert" data-testid="write-problem">
                     <p>{writeProblemText(problem, (id) => fields.get(id)?.label || id)}</p>
