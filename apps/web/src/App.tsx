@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { fetchedLibrary, guideLibrary, sessionGuideStore, Workspace, type PageHost, type Tab } from "./ui";
 import { IframeHost } from "./webHost";
-import { Home } from "./Home";
+import { ExampleCards, Home } from "./Home";
+import { PageSkeleton } from "./ui/loading";
 import { LetterView } from "./ui/LetterView";
 import { DEMOS, fromPaste, loadDemo, readPdfFile, type Loaded, type OpenedPdf } from "./sources";
 import { devHandrailPort } from "./devHandrail";
@@ -146,18 +147,60 @@ function Page({ route }: { route: WorkRoute }) {
     location.hash = route.kind === "demo" ? `#/demo/${route.id}/${t}` : route.kind === "pdf" ? `#/pdf/${t}` : `#/page/${t}`;
   };
 
-  if (!host) {
-    return (
-      <main className="work">
-        <p className="topbar"><a href="#/"><span aria-hidden="true">‹</span> Home</a></p>
-        {error ? <p className="notice notice-warn" role="alert">{error}</p> : <p role="status">Opening the page...</p>}
-      </main>
-    );
-  }
+  if (!host) return <Opening route={route} error={error} />;
   return (
     <Workspace host={host} initialTab={route.tab} onTab={setTab} handrail={devHandrailPort()} guideStore={guideStore} guides={guides} homeHref="#/"
-      brand={<a className="ws-brand-link" href="#/" aria-label="Distill home"><Wordmark tone="paper" className="ws-mark" sizes="100px" /></a>}
+      brand={brandLink()}
       pages={<Pages route={route} />}
       footer={<ThemeSwitch />} />
+  );
+}
+
+const brandLink = () => <a className="ws-brand-link" href="#/" aria-label="Distill home"><Wordmark tone="paper" className="ws-mark" sizes="100px" /></a>;
+
+/** While a page opens, and when it cannot: the same frame as the workbench (the sidebar with Pages, the header with the
+ *  way home), so nothing jumps when the page arrives. A missing example is not a dead end: it offers the examples. */
+function Opening({ route, error }: { route: WorkRoute; error: string | null }) {
+  const missing = route.kind === "demo" && !DEMOS.some((d) => d.id === route.id);
+  const title = route.kind === "demo" ? (DEMOS.find((d) => d.id === route.id)?.title ?? "An example")
+    : route.kind === "pdf" ? (opened?.name ?? "A PDF form") : (pasted?.name ?? "Your page");
+  return (
+    <div className="workspace ws-opening" data-testid="page-opening">
+      <div className="ws-frame">
+        <aside className="ws-side" aria-label="Distill">
+          <div className="ws-brandrow"><div className="ws-brand">{brandLink()}</div></div>
+          <nav className="ws-sec" aria-label="Pages">
+            <p className="ws-sec-h" aria-hidden="true">Pages</p>
+            <Pages route={route} />
+          </nav>
+        </aside>
+        <main className="ws-main">
+          <div className="ws-mtop"><div className="ws-brand">{brandLink()}</div></div>
+          <header className="ws-head">
+            <div className="ws-title">
+              <a className="ws-home" href="#/"><span aria-hidden="true">‹</span> Home</a><span className="ws-sep" aria-hidden="true">/</span>
+              <h1>{missing ? "Example not found" : title}</h1>
+            </div>
+          </header>
+          <div className="ws-content">
+            {missing ? (
+              <div data-testid="page-missing">
+                <p role="alert" className="ws-status">This example is not here. Pick one:</p>
+                <ExampleCards />
+              </div>
+            ) : error ? (
+              <p className="notice notice-warn" role="alert" data-testid="page-open-error">
+                {error}
+              </p>
+            ) : (
+              <>
+                <p role="status" className="ws-status">Opening the page...</p>
+                <div className="reading"><PageSkeleton /></div>
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }
