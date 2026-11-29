@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { looksLikeUrl } from "./ui/dom";
+import { isImageFile, NOT_A_PHOTO } from "./photo";
 import { DEMOS } from "./sources";
 import { Coil } from "./brand/Coil";
 import { DemoArt } from "./brand/DemoArt";
@@ -39,10 +40,25 @@ const buildIt = (
 /** Stagger order for the entrance animation (CSS reads --i). */
 const at = (i: number) => ({ "--i": i }) as CSSProperties;
 
-export function Home({ onPaste, onPdf }: { onPaste: (input: string) => void; onPdf?: (file: File) => Promise<void> }) {
+export function Home({ onPaste, onPdf, onLetter }: {
+  onPaste: (input: string) => void;
+  onPdf?: (file: File) => Promise<void>;
+  /** A photo of a letter was chosen: it is read on this device first (held in memory only). */
+  onLetter?: (file: File) => void;
+}) {
   const [text, setText] = useState("");
   const [note, setNote] = useState<"empty" | "url" | null>(null);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
+  const [letterNote, setLetterNote] = useState<string | null>(null);
+
+  function chooseLetter(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same photo can be chosen again
+    if (!file || !onLetter) return;
+    if (!isImageFile(file)) { setLetterNote(NOT_A_PHOTO); return; }
+    setLetterNote(null);
+    onLetter(file);
+  }
 
   async function choosePdf(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -106,6 +122,20 @@ export function Home({ onPaste, onPdf }: { onPaste: (input: string) => void; onP
                 <input type="file" accept="application/pdf,.pdf" className="visually-hidden" onChange={(e) => void choosePdf(e)} />
               </label>
               {pdfNote && <p className="notice notice-warn" role="alert" data-testid="pdf-note">{pdfNote}</p>}
+            </div>
+          )}
+
+          {onLetter && (
+            <div className="paste paste-card letter-open reveal" style={at(3)} data-testid="letter-card">
+              <p><strong>Or read a letter from a photo</strong></p>
+              <p className="muted">
+                Take or choose a photo of an official letter. It is read on this device first, and the photo is never saved.
+              </p>
+              <label className="btn" data-testid="open-letter">
+                Read a letter
+                <input type="file" accept="image/*" className="visually-hidden" onChange={chooseLetter} />
+              </label>
+              {letterNote && <p className="notice notice-warn" role="alert" data-testid="letter-note">{letterNote}</p>}
             </div>
           )}
         </div>

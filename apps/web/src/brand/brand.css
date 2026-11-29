@@ -186,9 +186,50 @@ body { background: transparent; }
 .how-coil path { stroke-dasharray: 1; animation: draw var(--dur-draw) var(--dur-slow) var(--ease-move) both; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
+/* ---------- A letter from a photo ---------- */
+.letter { max-width: 64rem; }
+.letter .letter-back {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 1rem 0 .8rem; border: 2px solid var(--line);
+  border-radius: 999px; background: var(--card); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer;
+}
+.letter .letter-back:hover { border-color: var(--fg); }
+.letter-grid { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.letter-photo { margin: 0; position: sticky; top: 1rem; }
+.letter-photo img {
+  display: block; width: 100%; height: auto; max-height: 26rem; object-fit: contain; background: var(--card);
+  border: 2px solid var(--line); border-radius: 1rem; box-shadow: .4rem .4rem 0 var(--ink-butter);
+}
+.letter-photo-wait { display: block; height: 18rem; border-radius: 1rem; }
+.letter-photo figcaption { margin-top: .6rem; font-size: .875rem; }
+.letter-panel {
+  display: grid; gap: .9rem; background: var(--card); border: 2px solid var(--line); border-radius: 1.4rem;
+  padding: 1.25rem 1.4rem 1.4rem; box-shadow: .5rem .5rem 0 var(--ink-butter);
+}
+.letter-panel > * { margin: 0; }
+.letter-panel h2 { margin: .4rem 0 0; }
+.letter-panel .ws-model { max-width: 22rem; }
+.letter-status { font-weight: 700; }
+.letter-summary { font-size: 1.2rem; line-height: 1.55; overflow-wrap: anywhere; }
+.letter-preview { color: var(--muted); }
+.letter-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem 1.25rem; }
+.letter-fact { border-top: 2px solid var(--line); padding-top: .45rem; }
+.letter-fact dt { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.letter-fact dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.letter-fact-deadline dd, .letter-fact-amount dd { font-family: var(--font-display); font-size: 1.25rem; }
+.letter-actions { display: grid; gap: .6rem; padding-left: 1.4rem; }
+.letter-actions li { overflow-wrap: anywhere; }
+.letter-actions li::marker { font-weight: 700; }
+.letter-by { display: block; color: var(--muted); font-size: .92rem; font-weight: 600; }
+.letter-check, .letter-hint { font-size: .9rem; }
+.letter-hint code { overflow-wrap: anywhere; }
+.letter-buttons { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+
 /* Narrow screens */
 @media (max-width: 900px) {
   .hero-copy { grid-template-columns: minmax(0, 1fr); margin-top: 2rem; }
+  .letter-grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .letter-photo { position: static; max-width: 14rem; }
+  .letter-photo img { max-height: 14rem; }
   .home .demos { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
   .home .demo { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); grid-template-rows: 1fr auto; }
   .demo-plate { grid-row: span 2; height: auto; min-height: 100%; border-bottom: 0; border-right: 2px solid var(--line); }
@@ -213,7 +254,7 @@ body { background: transparent; }
   .home { padding: .25rem 1rem 2.5rem; }
   .hero-print { border-radius: 1.1rem; box-shadow: .4rem .4rem 0 var(--ink-pink); }
   .hero-mark { width: 40%; left: 4%; top: 5%; }
-  .paste-card { padding: 1rem 1rem 1.4rem; box-shadow: .35rem .35rem 0 var(--ink-butter); }
+  .paste-card, .letter-panel { padding: 1rem 1rem 1.4rem; box-shadow: .35rem .35rem 0 var(--ink-butter); }
   .section-title { margin-top: 2.6rem; }
   .work { padding: 0 1rem 3rem; }
 }

@@ -2,28 +2,34 @@ import { useEffect, useState, type ReactNode } from "react";
 import { fetchedLibrary, guideLibrary, sessionGuideStore, Workspace, type PageHost, type Tab } from "./ui";
 import { IframeHost } from "./webHost";
 import { Home } from "./Home";
+import { LetterView } from "./ui/LetterView";
 import { DEMOS, fromPaste, loadDemo, readPdfFile, type Loaded, type OpenedPdf } from "./sources";
 import { devHandrailPort } from "./devHandrail";
 import { Header, ThemeSwitch } from "./brand/Header";
 import { Wordmark } from "./brand/Wordmark";
 
-type Route = { kind: "home" } | { kind: "demo"; id: string; tab: Tab } | { kind: "page"; tab: Tab } | { kind: "pdf"; tab: Tab };
+type Route = { kind: "home" } | { kind: "demo"; id: string; tab: Tab } | { kind: "page"; tab: Tab } | { kind: "pdf"; tab: Tab } | { kind: "letter" };
+/** A route that opens the workbench (a page, an example or a PDF). */
+type WorkRoute = Exclude<Route, { kind: "home" } | { kind: "letter" }>;
 const TABS: Tab[] = ["focus", "wayfill", "recast", "handrail"];
 
 /** Hash routes: #/ , #/demo/<form|article|pricing>/<focus|wayfill|recast|handrail> , #/page/<tab> (pasted content),
- *  #/pdf/<tab> (a PDF opened from this device). */
+ *  #/pdf/<tab> (a PDF opened from this device), #/letter (a photo of a letter, read on this device first). */
 export function parseHash(hash: string): Route {
   const [, kind, a, b] = hash.replace(/^#/, "").split("/");
   const tab = (t?: string): Tab => (TABS.includes(t as Tab) ? (t as Tab) : "focus");
   if (kind === "demo" && a) return { kind: "demo", id: a, tab: tab(b) };
   if (kind === "page") return { kind: "page", tab: tab(a) };
   if (kind === "pdf") return { kind: "pdf", tab: tab(a) };
+  if (kind === "letter") return { kind: "letter" };
   return { kind: "home" };
 }
 
 let pasted: Loaded | null = null;
 /** The PDF opened in this tab, in memory only. A reload forgets it (the person opens the file again). */
 let opened: OpenedPdf | null = null;
+/** The photo of a letter chosen in this tab, in memory only: never stored, never in the URL. A reload forgets it. */
+let letterPhoto: File | null = null;
 /** The form guide keeps its place and answers in this tab's sessionStorage (device only), so a reload picks up there. */
 const guideStore = sessionGuideStore();
 /** The guide library: the whole of it, fetched once from this app's own origin at one fixed address, and matched on this
@@ -38,17 +44,27 @@ export function App() {
     return () => removeEventListener("hashchange", on);
   }, []);
 
-  const home = route.kind === "home" || (route.kind === "page" && !pasted) || (route.kind === "pdf" && !opened);
+  const home = route.kind === "home" || (route.kind === "page" && !pasted) || (route.kind === "pdf" && !opened) || (route.kind === "letter" && !letterPhoto);
+  if (route.kind === "letter" && letterPhoto) {
+    return (
+      <div className="shell shell-home-page">
+        <Header />
+        <LetterView file={letterPhoto} onBack={() => { location.hash = "#/"; }}
+          onAnother={() => { letterPhoto = null; location.hash = "#/"; }} />
+      </div>
+    );
+  }
   // Home keeps its header; a page opens the workbench, whose sidebar carries the mark and the theme choice.
   return home ? (
     <div className="shell shell-home-page">
       <Header />
       <Home onPaste={(t) => { pasted = fromPaste(t); location.hash = "#/page/focus"; }}
-        onPdf={async (f) => { opened = await readPdfFile(f); location.hash = "#/pdf/wayfill"; }} />
+        onPdf={async (f) => { opened = await readPdfFile(f); location.hash = "#/pdf/wayfill"; }}
+        onLetter={(f) => { letterPhoto = f; location.hash = "#/letter"; }} />
     </div>
   ) : (
     <div className="shell shell-work">
-      <Page route={route as Exclude<Route, { kind: "home" }>} />
+      <Page route={route as WorkRoute} />
     </div>
   );
 }
@@ -67,7 +83,7 @@ function NavIcon({ id }: { id: string }) {
 }
 
 /** The sidebar's Pages: the three examples, the pasted page when there is one, and a way back to paste another. */
-function Pages({ route }: { route: Exclude<Route, { kind: "home" }> }) {
+function Pages({ route }: { route: WorkRoute }) {
   const here = (id: string) => (route.kind === "demo" ? route.id === id : route.kind === "pdf" ? id === "pdf" : id === "pasted");
   return (
     <ul className="ws-pages">
@@ -105,7 +121,7 @@ async function pdfHost(pdf: OpenedPdf): Promise<PageHost> {
   return new PdfHost(pdf.bytes, pdf.name);
 }
 
-function Page({ route }: { route: Exclude<Route, { kind: "home" }> }) {
+function Page({ route }: { route: WorkRoute }) {
   const key = route.kind === "demo" ? `demo:${route.id}` : route.kind === "pdf" ? `pdf:${opened?.name ?? ""}:${opened?.bytes.length ?? 0}` : "pasted";
   const [host, setHost] = useState<PageHost | null>(null);
   const [error, setError] = useState<string | null>(null);

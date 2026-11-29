@@ -50,3 +50,45 @@ describe("Home paste note", () => {
     expect(onPaste).toHaveBeenCalledOnce();
   });
 });
+
+describe("Home letter card", () => {
+  async function render(onLetter = vi.fn()) {
+    host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    await act(async () => root.render(<Home onPaste={vi.fn()} onLetter={onLetter} />));
+    return onLetter;
+  }
+  async function choose(file: File) {
+    const input = host?.querySelector('[data-testid="open-letter"] input') as HTMLInputElement;
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  }
+
+  it("offers to read a letter from a photo, taken or chosen, on this device first", async () => {
+    await render();
+    const card = host?.querySelector('[data-testid="letter-card"]');
+    expect(card?.textContent).toContain("read on this device first");
+    const input = card?.querySelector("input[type=file]");
+    expect(input?.getAttribute("accept")).toBe("image/*");
+    expect(input?.hasAttribute("capture")).toBe(false); // a phone offers camera OR a photo already taken
+  });
+
+  it("passes a chosen photo on", async () => {
+    const onLetter = await render();
+    const file = new File([new Uint8Array([1])], "letter.jpg", { type: "image/jpeg" });
+    await choose(file);
+    expect(onLetter).toHaveBeenCalledWith(file);
+  });
+
+  it("refuses a file that is not a photo, plainly, and stays home", async () => {
+    const onLetter = await render();
+    await choose(new File(["%PDF"], "letter.pdf", { type: "application/pdf" }));
+    expect(onLetter).not.toHaveBeenCalled();
+    expect(host?.querySelector('[data-testid="letter-note"]')?.textContent).toContain("not a photo");
+  });
+
+  it("has no letter card when the host gives no way to read one", async () => {
+    await paste("");
+    expect(host?.querySelector('[data-testid="letter-card"]')).toBeNull();
+  });
+});
