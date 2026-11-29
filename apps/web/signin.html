@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Distill - link a Google account</title>
+  </head>
+  <body>
+    <!-- The Distill extension frames this page in its offscreen document to link a Google account (src/signin.ts).
+         No inline script: the hosting CSP allows only 'self' scripts and the hashed theme stamp of index.html. -->
+    <p id="signin-status">This page links a Google account for the Distill extension. You can close it.</p>
+    <script type="module" src="/src/signin.ts"></script>
+  </body>
+</html>

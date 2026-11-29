@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import type { InferenceSource } from "@distill/engine";
 import { isOnDeviceOnlyBuild, ON_DEVICE_ONLY_NOTE, toAiError } from "../ai";
-import { isFirebaseConfigured } from "../firebase";
+import { appCheckMode, isFirebaseConfigured } from "../firebase";
 import { agentQueue, useAgentActive, useAgentQueue, type AgentQueue, type AiProvider } from "./agentQueue";
 import type { LocalModel } from "./useLocalModel";
 
@@ -80,10 +81,35 @@ export function ProviderChoice({ queue = agentQueue }: { queue?: AgentQueue }) {
   );
 }
 
+type AppCheckMode = Awaited<ReturnType<typeof appCheckMode>>;
+
+/** How requests to the cloud prove they come from Distill (App Check), in the legend's words. The public extension
+ *  build has no App Check and no cloud (the line is not shown there), and check:dist forbids any reCAPTCHA text in it,
+ *  so that build carries only "off" (the comparison is replaced at build time and the other branch is dropped). */
+export const APP_CHECK_WORDS: Record<AppCheckMode, string> = import.meta.env.VITE_EXT_VARIANT === "public"
+  ? ({ off: "App Check off" } as Record<AppCheckMode, string>)
+  : {
+    recaptcha: "Verified with App Check (reCAPTCHA Enterprise)",
+    debug: "Verified with App Check (debug token)",
+    off: "App Check off",
+  };
+
+/** The App Check mode, once Firebase has started (null until then). */
+export function useAppCheckMode(): AppCheckMode | null {
+  const [mode, setMode] = useState<AppCheckMode | null>(null);
+  useEffect(() => {
+    let live = true;
+    appCheckMode().then((m) => { if (live) setMode(m); }, () => { if (live) setMode("off"); });
+    return () => { live = false; };
+  }, []);
+  return mode;
+}
+
 /** The local model and where results are made: the sidebar's model card. Keeps the page roles (--bg, --fg) whatever
  *  ground it sits on, so the device, cloud and agent colours keep their contrast in every theme. */
 export function ModelCard({ model }: { model: LocalModel }) {
   const agentOn = useAgentActive();
+  const appCheck = useAppCheckMode();
   const pct = model.state === "downloading" && model.progress !== null ? Math.round(model.progress * 100) : null;
   return (
     <section className="ws-model" aria-label="AI model" data-testid="model-state" data-state={model.state}>
@@ -103,6 +129,7 @@ export function ModelCard({ model }: { model: LocalModel }) {
         <ul className="ws-legend" aria-label="Where results are made">
           <li className="ws-legend-device"><i aria-hidden="true" />On this device</li>
           {!isOnDeviceOnlyBuild() && <li className="ws-legend-cloud"><i aria-hidden="true" />In the cloud</li>}
+          {!isOnDeviceOnlyBuild() && appCheck && <li data-testid="app-check" data-mode={appCheck}>{APP_CHECK_WORDS[appCheck]}</li>}
           {agentOn && <li className="ws-legend-agent"><i aria-hidden="true" />Made by your agent</li>}
           <li>Each result shows where it ran.</li>
         </ul>

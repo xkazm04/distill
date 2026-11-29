@@ -12,7 +12,7 @@ export const OFFSCREEN_PORT = "distill:offscreen";
 export const OFFSCREEN_URL = "offscreen.html";
 /** What Chrome shows for the document (chrome://extensions): it runs Distill's on-device AI. */
 export const OFFSCREEN_JUSTIFICATION =
-  "Runs Distill's on-device AI model for the caption on a site whose policy blocks the model inside frames.";
+  "Runs Distill's on-device AI model for the caption on a site whose policy blocks the model inside frames, and frames Distill's own sign-in page when you link a Google account.";
 
 /** E2E ONLY: the stand-in model's switch (Translate.tsx). An offscreen document cannot read chrome.storage.session, so
  *  an e2e build passes it along with the task; every other build never sets it. */

@@ -3,6 +3,12 @@
 import type { Byline, Chapter, ClaimVerdict, ProductFacts, ClutterItem, FoundAction, Rates, FormErrors, FormStructure, FormValues, PageAction, PageKind, PageModel } from "@distill/engine";
 import type { PageThemeSeed } from "@distill/web/ui/theme/roles";
 
+// The Google link (side panel -> service worker -> offscreen document -> hosted signin.html): the names are the web
+// app's (signinProtocol.ts), read from the file itself so the service worker does not bundle the Firebase SDKs.
+export {
+  GOOGLE_SIGNIN_REQUEST, OFFSCREEN_SIGNIN, isSigninReady, isSigninResult, type GoogleSigninReply, type SigninStart,
+} from "../../web/src/signinProtocol";
+
 export type ContentRequest =
   | { type: "distill:ping" }
   | { type: "distill:getPage" }

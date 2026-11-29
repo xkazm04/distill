@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { PageModel, UserSettingsDoc } from "@distill/engine";
-import { isFirebaseConfigured } from "../firebase";
+import { accountState, isFirebaseConfigured, LINK_WORDS, linkGoogle, linkSwitchedAccount, onRemoteConfigChange, type AccountState } from "../firebase";
 import { DEFAULT_SETTINGS, loadLocalSettings, loadRemoteSettings, saveSettings } from "./data";
 import { ConfigNotice, ModelCard } from "./chips";
 import { FocusView } from "./FocusView";
 import { HandrailPanel, useHandrail } from "./HandrailPanel";
 import { AgentWaiting } from "./AgentWaiting";
-import { keptSections, Recast } from "./Recast";
+import { forgetLayouts, keptSections, Recast } from "./Recast";
 import { Wayfill } from "./Wayfill";
 import type { HandrailPort } from "./handrailTypes";
 import type { GuideStore } from "./guideStore";
@@ -214,6 +214,17 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
     loadRemoteSettings().then((s) => s && setSettings(s)).catch(() => undefined);
   }, []);
   const changeSettings = (s: UserSettingsDoc) => { setSettings(s); void saveSettings(s).catch(() => undefined); };
+  /** A linked Google account that already had Distill: its saved settings, when it has any. */
+  const accountSwitched = useCallback(() => { loadRemoteSettings().then((s) => s && setSettings(s)).catch(() => undefined); }, []);
+
+  // Realtime Remote Config: a change published in the console arrives without a reload. ai.ts reads inference_mode and
+  // cloud_model on every run; the new layout is built again when the kinds it may use changed.
+  const [recastRev, setRecastRev] = useState(0);
+  useEffect(() => onRemoteConfigChange((keys) => {
+    if (!keys.includes("recast_kinds")) return;
+    forgetLayouts();
+    setRecastRev((n) => n + 1);
+  }), []);
 
   const waiting = handrail !== undefined && tab !== "handrail" ? agent.pending.length + agent.actions.length : 0;
   const views: { id: Tab; label: string; sub?: string }[] = [
@@ -318,7 +329,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
 
           <div className="ws-sidefoot">
             <ModelCard model={model} />
-            <Settings settings={settings} onChange={changeSettings} />
+            <Settings settings={settings} onChange={changeSettings} onSwitched={accountSwitched} />
             {footer && <div className="ws-footslot">{footer}</div>}
           </div>
         </aside>
@@ -417,7 +428,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
                 </div>
               )}
               {page && tab === "recast" && (
-                <Recast page={page} enabled={settings.recastEnabled} fallback={focus} onSections={setSections}
+                <Recast key={recastRev} page={page} enabled={settings.recastEnabled} fallback={focus} onSections={setSections}
                   onSource={(id) => {
                     if (pointable) locate({ blockId: id });
                     else { setScrollTo(id); setTab("focus"); }
@@ -472,10 +483,56 @@ function OriginalControl({ mode, canBeside, onChange }: { mode: OriginalMode; ca
   );
 }
 
-function Settings({ settings, onChange }: { settings: UserSettingsDoc; onChange: (s: UserSettingsDoc) => void }) {
+/**
+ * The account line: anonymous on this device, or the linked Google account. Absent where there is no account at all
+ * (the public build, Firebase absent, anonymous sign-in off). A failed link leaves the account as it was and says so.
+ */
+export function AccountLine({ onSwitched }: { onSwitched?: () => void }) {
+  const [account, setAccount] = useState<AccountState>({ kind: "none" });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ words: string; warn: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    accountState().then((a) => { if (live) setAccount(a); }, () => undefined);
+    return () => { live = false; };
+  }, []);
+  if (account.kind === "none") return null;
+  const link = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await linkGoogle();
+      if (r.ok) {
+        setAccount(r.account);
+        if (linkSwitchedAccount(r)) { setNote({ words: LINK_WORDS.switched, warn: false }); onSwitched?.(); }
+      } else setNote({ words: r.words, warn: true });
+    } catch {
+      setNote({ words: LINK_WORDS.other, warn: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ws-account" data-testid="account">
+      <p className="ws-row">
+        <span>Account</span>
+        <span data-testid="account-state">{account.kind === "google" ? account.email : "Anonymous, on this device"}</span>
+      </p>
+      {account.kind === "anonymous" && (
+        <button type="button" className="btn btn-small" onClick={() => void link()} disabled={busy} data-testid="account-link">
+          {busy ? "Linking..." : "Link your Google account"}
+        </button>
+      )}
+      {note && <p className={note.warn ? "notice notice-warn" : "notice"} role="status" data-testid="account-note">{note.words}</p>}
+    </div>
+  );
+}
+
+function Settings({ settings, onChange, onSwitched }: { settings: UserSettingsDoc; onChange: (s: UserSettingsDoc) => void; onSwitched?: () => void }) {
   const id = useId();
   return (
     <section className="ws-settings" aria-label="Settings">
+      <AccountLine onSwitched={onSwitched} />
       <div className="ws-row">
         <label htmlFor={`${id}-lang`}>I read in</label>
         <select id={`${id}-lang`} value={settings.readerLang} onChange={(e) => onChange({ ...settings, readerLang: e.target.value })}>

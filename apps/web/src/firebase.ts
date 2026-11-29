@@ -12,6 +12,7 @@ import type { Firestore } from "firebase/firestore";
 import type { RemoteConfig } from "firebase/remote-config";
 import { getAI, type AI } from "firebase/ai";
 import { REMOTE_CONFIG_DEFAULTS, type RemoteConfigKey } from "@distill/engine";
+import { GOOGLE_SIGNIN_REQUEST, signinPageUrl, type GoogleSigninReply } from "./signinProtocol";
 
 interface CommonServices {
   app: FirebaseApp;
@@ -119,7 +120,9 @@ async function init(): Promise<FirebaseServices> {
   }
 
   const db = firestoreSdk.getFirestore(app);
-  const common = { app, ai: getAI(app), auth, remoteConfig, config, appCheck };
+  // replay protection: limited-use App Check tokens per request, per Firebase AI Logic guidance
+  const ai = appCheck !== "off" ? getAI(app, { useLimitedUseAppCheckTokens: true }) : getAI(app);
+  const common = { app, ai, auth, remoteConfig, config, appCheck };
   return uid ? { ...common, uid, db } : { ...common, uid: null, db };
 }
 
@@ -141,25 +144,176 @@ export type LinkResult =
   | { ok: true; account: AccountState }
   | { ok: false; reason: "cancelled" | "unavailable" | "other"; words: string };
 
+// The extension's sign-in protocol (side panel, service worker, offscreen document, hosted page), shared from here.
+export * from "./signinProtocol";
+
+/** The hosted sign-in page the extension frames: signin.html on this project's Firebase Hosting site. */
+export function googleSigninPageUrl(): string | null {
+  return signinPageUrl(firebaseConfig().projectId);
+}
+
+type AuthSdk = typeof import("firebase/auth");
+type FbUser = import("firebase/auth").User;
+
+/** The words for each way a link can end without linking. Every one says the account is as it was. */
+export const LINK_WORDS = {
+  unavailable: "Linking a Google account is not available in this copy of Distill.",
+  notEnabled: "Linking a Google account is not switched on for Distill yet. Nothing changed.",
+  noUser: "Distill has no account on this device yet, so there is nothing to link. Nothing changed.",
+  cancelled: "Linking was cancelled. Nothing changed.",
+  blocked: "The browser blocked the Google window. Allow pop-ups for Distill and try again. Nothing changed.",
+  other: "Linking your Google account did not work. Nothing changed; you can try again.",
+  switched: "This Google account already had Distill, so Distill switched to it. What you saved before stays on this device.",
+} as const;
+
+/** Results of a link that signed in to an existing account instead (auth/credential-already-in-use). */
+const switchedResults = new WeakSet<object>();
+/** True when the link found the Google account already in use and Distill switched to it: say LINK_WORDS.switched.
+ *  (The contract's LinkResult has no words on success; see the WP4 report for the proposed `switched` field.) */
+export function linkSwitchedAccount(r: LinkResult): boolean {
+  return switchedResults.has(r);
+}
+
+function accountOf(user: FbUser | null | undefined): AccountState {
+  if (!user) return { kind: "none" };
+  if (user.isAnonymous) return { kind: "anonymous" };
+  const email = user.email ?? user.providerData.find((p) => p.providerId === "google.com")?.email ?? "";
+  return { kind: "google", email: email || "your Google account" };
+}
+
+const codeOf = (e: unknown): string => (typeof (e as { code?: unknown })?.code === "string" ? (e as { code: string }).code : "");
+
+/** A failed link in plain words, by its Firebase (or Distill) error code. */
+function failure(code: string): LinkResult {
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled") {
+    return { ok: false, reason: "cancelled", words: LINK_WORDS.cancelled };
+  }
+  if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
+    return { ok: false, reason: "unavailable", words: LINK_WORDS.notEnabled };
+  }
+  if (code === "auth/popup-blocked") return { ok: false, reason: "other", words: LINK_WORDS.blocked };
+  return { ok: false, reason: "other", words: LINK_WORDS.other };
+}
+
 /** The account as it is now. */
 export async function accountState(): Promise<AccountState> {
-  return { kind: "none" };
+  if (import.meta.env.VITE_EXT_VARIANT === "public") return { kind: "none" };
+  try {
+    const services = await getFirebase();
+    return accountOf(services?.auth?.currentUser);
+  } catch {
+    return { kind: "none" };
+  }
+}
+
+/** The Google credential for the extension: the service worker frames the hosted sign-in page in the offscreen
+ *  document (Firebase's Chrome-extension pattern) and hands back only the Google tokens. */
+async function extensionGoogleTokens(): Promise<{ idToken: string; accessToken?: string }> {
+  const rt = (globalThis as { chrome?: { runtime?: { sendMessage?: (m: unknown) => Promise<unknown> } } }).chrome?.runtime;
+  if (!rt?.sendMessage) throw Object.assign(new Error("no extension runtime"), { code: "distill/no-runtime" });
+  const reply = (await rt.sendMessage({ type: GOOGLE_SIGNIN_REQUEST })) as GoogleSigninReply | undefined;
+  if (!reply) throw Object.assign(new Error("no answer"), { code: "distill/no-answer" });
+  if (!reply.ok) throw Object.assign(new Error("sign-in failed"), { code: reply.code });
+  return reply;
+}
+
+/** The person's Google account already has a Distill user: sign in to it with the credential the error carries. The
+ *  anonymous user is left as it was (its device data stays on the device). */
+async function switchTo(authSdk: AuthSdk, services: FirebaseServices, e: unknown): Promise<LinkResult> {
+  const credential = authSdk.GoogleAuthProvider.credentialFromError(e as import("firebase/app").FirebaseError);
+  if (!credential || !services.auth) return failure("");
+  const { user } = await authSdk.signInWithCredential(services.auth, credential);
+  // data.ts reads the uid from the services object on every call: point it at the account now signed in.
+  (services as { uid: string | null }).uid = user.uid;
+  const r: LinkResult = { ok: true, account: accountOf(user) };
+  switchedResults.add(r);
+  return r;
 }
 
 /** Links the anonymous user to a Google account (web: popup; extension: offscreen document + hosted sign-in page).
- *  When that Google account already has a Distill user, signs in to it instead. Needs a user gesture. */
+ *  When that Google account already has a Distill user, signs in to it instead. Needs a user gesture.
+ *
+ *  OWNER ACTION: the Google provider must be enabled in the Firebase console (Authentication -> Sign-in method ->
+ *  Google). Until then Firebase answers auth/operation-not-allowed and this returns reason "unavailable". */
 export async function linkGoogle(): Promise<LinkResult> {
-  return { ok: false, reason: "unavailable", words: "Linking a Google account is not available in this copy of Distill." };
+  if (import.meta.env.VITE_EXT_VARIANT === "public") return { ok: false, reason: "unavailable", words: LINK_WORDS.unavailable };
+  let services: FirebaseServices | null;
+  try {
+    services = await getFirebase();
+  } catch {
+    services = null;
+  }
+  if (!services?.auth) return { ok: false, reason: "unavailable", words: LINK_WORDS.unavailable };
+  const user = services.auth.currentUser;
+  if (!user) return { ok: false, reason: "unavailable", words: LINK_WORDS.noUser };
+  if (!user.isAnonymous) return { ok: true, account: accountOf(user) };
+
+  const authSdk = await import("firebase/auth");
+  try {
+    // Any extension build (VITE_EXT_VARIANT is set there, so the popup branch below is dropped from its bundle) or an
+    // extension page: an extension page may not load remote code, so no popup resolver here, ever (apis.google.com).
+    // The hosted page ran the popup; this side only links the tokens it sent.
+    if (import.meta.env.VITE_EXT_VARIANT || inExtension()) {
+      const tokens = await extensionGoogleTokens();
+      const credential = authSdk.GoogleAuthProvider.credential(tokens.idToken, tokens.accessToken);
+      const linked = await authSdk.linkWithCredential(user, credential);
+      return { ok: true, account: accountOf(linked.user) };
+    }
+    // The web app: the popup resolver only here, at link time (initializeAuth has none, for the extension's sake).
+    const linked = await authSdk.linkWithPopup(user, new authSdk.GoogleAuthProvider(), authSdk.browserPopupRedirectResolver);
+    return { ok: true, account: accountOf(linked.user) };
+  } catch (e) {
+    if (codeOf(e) === "auth/credential-already-in-use") {
+      try {
+        return await switchTo(authSdk, services, e);
+      } catch (e2) {
+        return failure(codeOf(e2));
+      }
+    }
+    return failure(codeOf(e));
+  }
 }
 
 /** How App Check was set up ("recaptcha" | "debug" | "off"), for the model card's legend; "off" when Firebase is absent. */
 export async function appCheckMode(): Promise<CommonServices["appCheck"]> {
-  return "off";
+  try {
+    return (await getFirebase())?.appCheck ?? "off";
+  } catch {
+    return "off";
+  }
 }
 
 /** Realtime Remote Config: calls `onChange` with the keys that changed after they are activated (onConfigUpdate).
  *  Returns an unsubscribe. No-op in the public build and when Firebase is absent. */
 export function onRemoteConfigChange(onChange: (keys: RemoteConfigKey[]) => void): () => void {
-  void onChange;
-  return () => {};
+  if (import.meta.env.VITE_EXT_VARIANT === "public" || !isFirebaseConfigured()) return () => {};
+  let stopped = false;
+  let unsubscribe: (() => void) | null = null;
+  void (async () => {
+    const services = await getFirebase();
+    const remoteConfig = services?.remoteConfig;
+    if (!services || !remoteConfig || stopped) return;
+    const rc = await import("firebase/remote-config");
+    if (stopped) return;
+    const known = Object.keys(REMOTE_CONFIG_DEFAULTS) as RemoteConfigKey[];
+    unsubscribe = rc.onConfigUpdate(remoteConfig, {
+      next: async (update) => {
+        try {
+          await rc.activate(remoteConfig);
+        } catch {
+          return; // not activated: the values in force stay as they are
+        }
+        // ai.ts reads services.config through remoteValue on every run, so updating it in place makes the change live.
+        for (const key of known) services.config[key] = rc.getValue(remoteConfig, key).asString();
+        const changed = [...update.getUpdatedKeys()].filter((k): k is RemoteConfigKey => (known as string[]).includes(k));
+        if (!stopped && changed.length) onChange(changed);
+      },
+      error: () => { /* the realtime stream stopped (offline, CSP, quota): the values in force stay */ },
+      complete: () => {},
+    });
+  })().catch(() => undefined);
+  return () => {
+    stopped = true;
+    unsubscribe?.();
+  };
 }

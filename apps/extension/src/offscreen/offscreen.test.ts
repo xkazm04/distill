@@ -80,7 +80,7 @@ describe("the service worker opens and closes it", () => {
         sendMessage: async (m: unknown) => { sent.push(m); return { ok: true, result: ok() }; },
       },
       offscreen: {
-        Reason: { WORKERS: "WORKERS" },
+        Reason: { WORKERS: "WORKERS", IFRAME_SCRIPTING: "IFRAME_SCRIPTING" },
         createDocument: async (o: unknown) => { created(o); contexts = 1; },
         closeDocument: async () => { closed(); contexts = 0; },
       },
@@ -112,7 +112,7 @@ describe("the service worker opens and closes it", () => {
     await vi.waitFor(() => expect(a.posted).toHaveLength(1));
     expect(a.posted[0]).toEqual({ id: 1, ok: true, result: ok() });
     expect(created).toHaveBeenCalledTimes(1);
-    expect(created.mock.calls[0]?.[0]).toMatchObject({ url: "offscreen.html", reasons: ["WORKERS"] });
+    expect(created.mock.calls[0]?.[0]).toMatchObject({ url: "offscreen.html", reasons: ["WORKERS", "IFRAME_SCRIPTING"] });
     expect(sent[0]).toEqual({ type: "distill:offscreen:run", ask: ask("translateBlocks") });
     (a.on.disconnect as () => void)();
     await new Promise((r) => setTimeout(r, 10));

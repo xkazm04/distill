@@ -3,7 +3,7 @@
 // person allowed it, opens the offscreen document for a caption on a site that forbids the on-device model in frames,
 // and forgets a tab's kept form answers when the tab closes.
 import { HANDRAIL_NATIVE_HOST, HANDRAIL_PORT, type ContentRequest } from "./messages";
-import { offscreenPort } from "./offscreen/host";
+import { offscreenPort, signinRequest } from "./offscreen/host";
 import { forgetTab } from "./sidepanel/guideStore";
 import { onPermissionsRemoved, onTabUpdated, registerAutoOpen } from "./caption/autoOpen";
 import { e2eFakeSites } from "./caption/sitePermission";
@@ -121,6 +121,10 @@ chrome.runtime.onConnect.addListener((panel) => {
     () => status(false, "Distill could not check its permission for the helper program"),
   );
 });
+
+// The side panel's "Link your Google account": the offscreen document frames the hosted sign-in page and only the
+// Google tokens come back (offscreen/host.ts). Every other message is left to its own listener.
+chrome.runtime.onMessage.addListener((m, sender, reply) => signinRequest(m, sender, reply));
 
 // A closed tab's guide (its place and answers) and its answers by label are removed from this device.
 chrome.tabs.onRemoved.addListener((tabId) => { void forgetTab(tabId).catch(() => undefined); });

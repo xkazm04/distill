@@ -2,14 +2,19 @@
 // wrapper the caption frame uses (@distill/web/ai), here in a document of Distill's own where no site's policy reaches.
 // It closes itself after a while without work, in case the service worker went away before it could close it.
 import { localModelState, run, toAiError, type RunResult } from "@distill/web/ai";
+import { googleSigninPageUrl } from "@distill/web/firebase";
 import { answer, isOffscreenRun, isOffscreenStateRun, type OffscreenAsk } from "./protocol";
+import { OFFSCREEN_SIGNIN } from "../messages";
+import { frameSignin } from "./signin";
 
 /** A document nobody asked anything for this long closes itself (ms). */
 const IDLE_MS = 60_000;
 let idle: ReturnType<typeof setTimeout> | undefined;
+/** A Google link is under way: the document does not close itself meanwhile. */
+let signing = false;
 const rest = () => {
   if (idle !== undefined) clearTimeout(idle);
-  idle = setTimeout(() => window.close(), IDLE_MS);
+  if (!signing) idle = setTimeout(() => window.close(), IDLE_MS);
 };
 
 // ---- E2E ONLY: the stand-in model (see caption/frame/Translate.tsx) -------------------------------------------------
@@ -28,6 +33,16 @@ async function fake(ask: Omit<OffscreenAsk, "id">): Promise<RunResult<unknown>> 
 chrome.runtime.onMessage.addListener((m: unknown, sender, reply: (r: unknown) => void) => {
   // Only Distill's own service worker asks: never a content script (its sender is the page's address and its tab), never
   // another extension.
+  // The Google link: frame the hosted sign-in page and hand back only its tokens (offscreen/signin.ts). No idle close
+  // while the person chooses an account.
+  if ((m as { type?: unknown } | null)?.type === OFFSCREEN_SIGNIN && sender.id === chrome.runtime.id && !sender.tab) {
+    const url = googleSigninPageUrl();
+    if (!url) { rest(); reply({ ok: false, code: "distill/no-page" }); return false; }
+    signing = true;
+    rest();
+    void frameSignin({ url }).then((r) => { signing = false; rest(); reply(r); });
+    return true;
+  }
   if (isOffscreenStateRun(m) && sender.id === chrome.runtime.id && !sender.tab) {
     rest();
     void localModelState().then(reply, () => reply("unavailable"));
