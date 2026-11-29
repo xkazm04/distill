@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rgba } from "@distill/engine";
 import {
-  activeCss, backgroundBehind, CLAIM_LINE, markContrast, NOTE_CSS, ringCss, underlineCss, WASH_MAX, WASH_MIN, WASH_TEXT_MIN, washCss, washFor, washOn,
+  activeCss, backgroundBehind, CLAIM_LINE, markContrast, NOTE_CSS, noteFloor, noteTop, ringCss, underlineCss, WASH_MAX, WASH_MIN, WASH_TEXT_MIN, washCss, washFor, washOn,
 } from "./marks";
 
 const rgb = (r: number, g: number, b: number): Rgba => ({ r, g, b, a: 1 });
@@ -78,5 +78,27 @@ describe("markContrast", () => {
     let worst = 21;
     for (let v = 0; v <= 255; v += 5) worst = Math.min(worst, markContrast(rgb(v, v, v), rgb(0, 0, 0)).ring);
     expect(worst).toBeGreaterThanOrEqual(4.4);
+  });
+});
+
+// U-10: a note on the page (Explain, a link's note) stays clear of the strip as it is really drawn, on a phone too.
+describe("where a note on the page goes", () => {
+  it("below the words when it fits above the strip, else above them, never under the strip nor off the top", () => {
+    expect(noteTop(300, 270, 60, 726)).toBe(300);
+    // Words at y 700 on a 844 px phone with a 110 px strip (floor 726): the offer goes above them.
+    expect(noteTop(726, 694, 40, 726)).toBe(654);
+    // A note taller than the room above the words: at the top, not off screen.
+    expect(noteTop(200, 20, 120, 300)).toBe(4);
+    // Words under the strip (scrolled there): the note sits just above the strip, not beside the hidden words.
+    expect(noteTop(800, 790, 40, 726)).toBe(686);
+  });
+  it("the floor is the strip's top as drawn, else a fixed room above the window's end", () => {
+    const win = { innerHeight: 844 } as Window;
+    const doc = document.implementation.createHTMLDocument("t");
+    expect(noteFloor(doc, win, 64)).toBe(780);
+    const strip = doc.createElement("distill-caption");
+    strip.getBoundingClientRect = () => ({ top: 734, height: 110, bottom: 844, left: 0, right: 390, width: 390, x: 0, y: 734, toJSON: () => ({}) });
+    doc.body.append(strip);
+    expect(noteFloor(doc, win, 64)).toBe(726);
   });
 });

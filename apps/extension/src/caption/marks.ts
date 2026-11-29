@@ -53,6 +53,24 @@ export const activeCss = (...names: string[]): string =>
 export const ringCss = (selector: string): string =>
   `${selector} { outline: 3px solid Mark !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px MarkText !important; }`;
 
+/**
+ * U-10: how low a note on the page may reach: just above Distill's strip as it is drawn now (two rows and 110 px on a
+ * phone, taller with More open), else `room` above the window's end. A fixed allowance put the Explain offer under the
+ * phone strip, where the strip took the press.
+ */
+export function noteFloor(doc: Document, win: Window, room: number): number {
+  const strip = doc.querySelector("distill-caption")?.getBoundingClientRect();
+  if (strip && strip.height > 0 && strip.top < win.innerHeight) return Math.min(strip.top - 8, win.innerHeight - 8);
+  return win.innerHeight - room;
+}
+
+/** A note `h` tall: below the words (`below`, their bottom plus the gap) when it fits above `floor`, else above them
+ *  (`above`, their top less the gap), and never lower than `floor` nor above the window's top. */
+export function noteTop(below: number, above: number, h: number, floor: number): number {
+  if (below + h <= floor) return below;
+  return Math.max(4, Math.min(above - h, floor - h));
+}
+
 /** The one shape of Distill's notes on the page (closed shadow roots, links.ts and explain.ts): a neutral box in the
  *  system's own colours that follows the person's light or dark setting and forced colours. System fonts only:
  *  nothing is loaded. `.title` (bold), `.line` (a line), `.warn`, `.src` (where it came from), one kind of button. */
