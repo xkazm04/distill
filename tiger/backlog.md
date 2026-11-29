@@ -19,3 +19,12 @@
 - L1: a person checks `packages/engine/test/fixtures/papers-concepts.json` (20/116 fields mapped; OP/pasu/povolení -> passport number is a judgement call).
 - CLAUDE.md guide-review paragraph: mention per-language sign-off (`reviewedLangs`) and `reviewedText` - owner's call.
 - Next real step outside code: a Czech-reading person runs `npm run guides:review -- cz/oznameni-zmen` and signs off the first guide.
+
+## Found by the hackathon spark (2026-11-29)
+
+- **e2e `caption-translate.spec.ts:28` fails on master (also at cf8dc9d, before the spark).** The demo form's intro line
+  "Napište nám připomínku" is read as a page error message and goes through translateErrors (`[EN-ERR]`), so the first
+  sight adds "2 error messages translated on this device" and `#comment p` reads `[EN-ERR] ...`. A misclassification
+  in error detection (looksLikeError / readErrors on that page), not a stale test: fix the detector, not the pattern.
+- The extension's Google link is unit-tested only; the hosted sign-in page opens its popup from a postMessage, not a
+  click inside the frame. Check it once in real Chrome with the extension loaded.
