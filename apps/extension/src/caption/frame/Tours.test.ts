@@ -1,7 +1,7 @@
 // Tours started by hand (r4-08), the frame side: which tours are offered, their steps in order, and the strip's line.
 import { describe, expect, it } from "vitest";
 import type { ActionItem, ContactItem } from "../../messages";
-import { buildTours, stepLine, type TourInput } from "./Tours";
+import { buildTours, MIN_TOUR_STEPS, stepLine, type TourInput } from "./Tours";
 
 const NOW = new Date("2026-11-23T12:00:00Z");
 const none: TourInput = { gist: [], claims: [], byline: null, actions: [], contacts: [] };
@@ -57,8 +57,10 @@ describe("buildTours", () => {
   });
 
   it("an address among the things to do is not added again from the finder", () => {
-    const tours = buildTours({ ...VILLAGE, actions: [act("a9", "contact", "Address: Hlavní 1, 330 11 Lipová Lhota", { value: "Hlavní 1, 330 11 Lipová Lhota" })] }, NOW);
-    expect(tours.find((t) => t.id === "before")?.items.map((i) => i.step)).toEqual([{ kind: "action", id: "a9" }]);
+    const tours = buildTours({ ...VILLAGE, actions: [VILLAGE.actions[1]!, VILLAGE.actions[2]!, act("a9", "contact", "Address: Hlavní 1, 330 11 Lipová Lhota", { value: "Hlavní 1, 330 11 Lipová Lhota" })] }, NOW);
+    expect(tours.find((t) => t.id === "before")?.items.map((i) => i.step)).toEqual([
+      { kind: "action", id: "a1" }, { kind: "action", id: "a2" }, { kind: "action", id: "a9" },
+    ]);
     // ...and an address is no way to call or write.
     expect(tours.find((t) => t.id === "call")?.items.map((i) => i.label)).not.toContain("Address: Hlavní 1, 330 11 Lipová Lhota");
   });
@@ -82,6 +84,16 @@ describe("buildTours", () => {
       { kind: "text", blockId: "m2", sentence: "The line will cost 400 million." },
       null,
     ]);
+  });
+
+  it("offers no tour of fewer than three steps: one or two are no more than their Show me (U-06)", () => {
+    expect(MIN_TOUR_STEPS).toBe(3);
+    // Before you go with a deadline and the address only: two steps, not offered; Call or write with one number: none.
+    const two = buildTours({ ...none, actions: [act("a2", "deadline", "By 28. 2. 2027")], contacts: [contact("k3", "address", "Hlavní 1"), contact("k0", "phone", "123", { href: "tel:123" })] }, NOW);
+    expect(two).toEqual([]);
+    // A third step makes it a tour.
+    const three = buildTours({ ...none, actions: [act("a1", "bring", "Bring: ID"), act("a2", "deadline", "By 28. 2. 2027")], contacts: [contact("k3", "address", "Hlavní 1")] }, NOW);
+    expect(three.map((t) => [t.id, t.items.length])).toEqual([["before", 3]]);
   });
 
   it("a page with only hidden contacts offers no call tour", () => {

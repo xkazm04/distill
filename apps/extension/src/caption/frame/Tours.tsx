@@ -79,14 +79,17 @@ function extraContacts(input: TourInput, kinds: readonly ContactItem["kind"][], 
   return out;
 }
 
+/** U-06: a tour of one or two steps is no more than the Show me beside each of them, so it is not offered. */
+export const MIN_TOUR_STEPS = 3;
+
 /**
  * The tours of this page, from what Distill already found. A tour with nothing on the page is not offered: "Just the
- * facts" needs a point or a claim (a byline alone is no tour).
+ * facts" needs a point or a claim (a byline alone is no tour); nor is one with fewer than MIN_TOUR_STEPS steps.
  */
 export function buildTours(input: TourInput, now = new Date()): Tour[] {
   const tours: Tour[] = [];
   const add = (id: TourId, items: TourItem[]) => {
-    if (items.some((i) => i.step)) tours.push({ id, title: TITLE[id][0], what: TITLE[id][1], items });
+    if (items.length >= MIN_TOUR_STEPS && items.some((i) => i.step)) tours.push({ id, title: TITLE[id][0], what: TITLE[id][1], items });
   };
 
   const facts: TourItem[] = input.gist.map((p, i) => ({ label: `Main point ${i + 1}: ${p.text}`, step: { kind: "text", blockId: p.blockId, sentence: p.sentence } }));
@@ -213,9 +216,13 @@ export function TourRow(props: { tours: ToursState }) {
   if (!run) return null;
   const last = run.index + 1 >= run.tour.items.length;
   const line = stepLine(run);
+  // U-06: the step's words in full (up to two lines), "Step 2 of 5" a quiet prefix; the line reads as stepLine says it.
+  const head = `Step ${run.index + 1} of ${run.tour.items.length} · `;
   return (
     <>
-      <span className="status" role="status" data-testid="cap-tour-status" data-tour={run.tour.id} title={line}>{line}</span>
+      <span className="status tour-status" role="status" data-testid="cap-tour-status" data-tour={run.tour.id} title={line}>
+        <span className="tour-n">{head}</span>{line.slice(head.length)}
+      </span>
       <span className="sp" />
       <button type="button" className="btn quiet" onClick={back} aria-disabled={run.index === 0} data-testid="cap-tour-back">Back</button>
       <button type="button" className="btn primary" ref={nextBtn} onClick={last ? end : next} data-testid="cap-tour-next">{last ? "Done" : "Next"}</button>

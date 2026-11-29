@@ -2,5 +2,9 @@
 .more-part > .tours { grid-column: 1 / -1; }
 .tours-list .k-what { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--k-sp-1) var(--k-sp-4); }
 .tour-what { font-size: var(--k-fs-sm); color: var(--muted); }
+/* U-06: while a tour runs, the step's words in full, up to two lines (the strip stays inside its 8% share). */
+.row > .tour-status { flex: 1 1 auto; white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.35; }
+.tour-n { color: var(--muted); font-size: var(--k-fs-sm); font-variant-numeric: tabular-nums; }
 .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
 .btn[aria-disabled="true"]:hover { background: transparent; }
