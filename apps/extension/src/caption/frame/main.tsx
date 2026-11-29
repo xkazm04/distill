@@ -110,7 +110,7 @@ function Caption() {
   const moreBtn = useRef<HTMLButtonElement>(null);
   const sheetOn = phone && more && report !== null && !original;
   useReportHeight(root, sheetOn ? { share: sheet.drag ?? (sheet.size === "full" ? SHEET_FULL : SHEET_HALF), drag: sheet.drag !== null } : null, win);
-  // More closed: the next time it opens on the remembered or default part, at half the screen on a phone.
+  // More closed: the next time it opens on the page's best part (U-04: nothing remembered), at half the screen on a phone.
   useEffect(() => { if (!more) { setAsked(null); setSheet({ size: "half", drag: null }); } }, [more]);
   const openPart = useCallback((p: Part) => { setAsked(p); setMore(true); }, []);
   const closeMore = useCallback(() => { setMore(false); moreBtn.current?.focus(); }, []);
@@ -208,8 +208,40 @@ function Caption() {
   return (
     <div className="cap" ref={root} data-testid="caption" data-sheet={sheetOn ? "" : undefined}>
       <div className="cap-in">
+        {original ? (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <span className="status" role="status">Showing the original page</span>
+            <span className="sp" />
+            <button type="button" className="btn primary" onClick={() => void toggleOriginal()} data-testid="cap-back">Back to Distill</button>
+          </div>
+        ) : touring ? (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <TourRow tours={tours} />
+            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
+          </div>
+        ) : (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <span className="status vh" role="status" data-testid="cap-status" title={status}>{status}</span>
+            <FirstLine sentence={lineSentence(lineIn)} chips={lineChips(lineIn)} full={status} open={openPart} wrap={!!problem && !report} />
+            {report && (() => {
+              const chip = chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks);
+              return <span className="chip" data-src={chip.src} title={chip.title} data-testid="cap-chip" {...chip.data}>{chip.text}</span>;
+            })()}
+            <span className="sp" />
+            {!phone && rowControls}
+            <button type="button" className="btn quiet more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
+              onClick={() => setMore((m) => !m)} data-testid="cap-more-btn">More <span className="car" aria-hidden="true">{more ? "▾" : "▴"}</span></button>
+            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
+            {problem && !report && <button type="button" className="btn quiet" onClick={close}>Close</button>}
+          </div>
+        )}
+        {/* U-09: More after the row in the DOM (drawn above it by `order`), so Tab from the row goes on into More
+            instead of leaving the strip for the page. */}
         {more && report && (
-          <More asked={asked} setAsked={setAsked} origin={remember.origin} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
+          <More asked={asked} setAsked={setAsked} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
             preferred={defaultPart({ claims: claimCount, claimsComing: claims.phase === "finding" || claims.phase === "idle", article: report.kind === "article",
               actions: actions?.length ?? 0, actionsComing: actions === null, formOrLetter: report.kind === "form" || report.kind === "letter" || formFields >= ROW_MIN_FIELDS })}
             counts={{ check: claimCount, do: actions?.length ?? 0, removed: report.items.length - report.restored.length }}
@@ -248,36 +280,6 @@ function Caption() {
                   download={() => { setModel("downloading"); void downloadLocalModel(() => undefined).finally(() => void localModelState().then(setModel)); }} />
               </>,
             }} />
-        )}
-        {original ? (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <span className="status" role="status">Showing the original page</span>
-            <span className="sp" />
-            <button type="button" className="btn primary" onClick={() => void toggleOriginal()} data-testid="cap-back">Back to Distill</button>
-          </div>
-        ) : touring ? (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <TourRow tours={tours} />
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
-          </div>
-        ) : (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <span className="status vh" role="status" data-testid="cap-status" title={status}>{status}</span>
-            <FirstLine sentence={lineSentence(lineIn)} chips={lineChips(lineIn)} full={status} open={openPart} wrap={!!problem && !report} />
-            {report && (() => {
-              const chip = chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks);
-              return <span className="chip" data-src={chip.src} tabIndex={0} title={chip.title} data-testid="cap-chip" {...chip.data}>{chip.text}</span>;
-            })()}
-            <span className="sp" />
-            {!phone && rowControls}
-            <button type="button" className="btn quiet more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
-              onClick={() => setMore((m) => !m)} data-testid="cap-more-btn">More <span className="car" aria-hidden="true">{more ? "▾" : "▴"}</span></button>
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
-            {problem && !report && <button type="button" className="btn quiet" onClick={close}>Close</button>}
-          </div>
         )}
       </div>
     </div>

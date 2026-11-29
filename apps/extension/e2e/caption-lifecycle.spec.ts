@@ -176,6 +176,7 @@ test("caption-lifecycle: Stay clean keeps Calm and the reading layer up to date,
   await tab.page.waitForTimeout(600);
   expect(await size()).toBe(11);
   await frame.getByTestId("cap-more-btn").click();
+  await showPart(frame, "cap-comfort"); // U-04: More opens on the page's best part again, not on the last one chosen
   await expect(sw).not.toBeChecked();
   await sw.click();
   await expect(sw).toBeChecked();

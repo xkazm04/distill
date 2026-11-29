@@ -86,6 +86,11 @@ test("byline and actions: the strip says when and how much there is to do; More 
   for (const t of texts) expect(t).not.toContain(TYPED);
   await expect(items.nth(5).getByTestId("cap-action-call")).toHaveAttribute("href", "tel:+420377912345");
   await expect(items.nth(6).getByTestId("cap-action-write")).toHaveAttribute("href", "mailto:poplatky@lipova-lhota.example");
+  // U-03: Call and Write are links drawn as buttons, in the strip's ink like every other button, not the browser's link blue.
+  const ink = await frame.locator("body").evaluate((b) => getComputedStyle(b).color);
+  for (const id of ["cap-action-call", "cap-action-write"]) {
+    expect(await frame.getByTestId(id).evaluate((a) => getComputedStyle(a).color), `${id} in the strip's ink`).toBe(ink);
+  }
   await expect(items.nth(2).getByTestId("cap-action-quote")).toHaveText("Kdo žádá o osvobození od poplatku, musí žádost podat do 28. 2. 2027.");
 
   // Show me: scrolls to the words and flashes them.

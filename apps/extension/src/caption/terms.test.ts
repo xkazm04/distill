@@ -72,9 +72,14 @@ describe("setTerms", () => {
     expect(setTerms(ctx, on({ locale: "cs-CZ", currency: "EUR" }))).toEqual({ prices: 1, dates: 0 });
   });
 
-  it("only dates without rates", () => {
+  it("only dates without rates, and says how many prices could not be written (U-07)", () => {
     const ctx = page(`<p>Schůze bude 15. 3. 2026 na úřadě, vstupné 50 Kč.</p>`);
-    expect(setTerms(ctx, on({ rates: undefined }))).toEqual({ prices: 0, dates: 1 });
+    expect(setTerms(ctx, on({ rates: undefined }))).toEqual({ prices: 0, dates: 1, unpriced: 1 });
+  });
+
+  it("without rates on a page with no price, or only prices in the reader's currency, nothing is unpriced (U-07)", () => {
+    expect(setTerms(page(`<p>Schůze bude 15. 3. 2026 na úřadě.</p>`), on({ rates: undefined }))).toEqual({ prices: 0, dates: 1 });
+    expect(setTerms(page(`<p>Schůze bude 15. 3. 2026, vstupné 5 EUR.</p>`), on({ rates: undefined }))).toEqual({ prices: 0, dates: 1 });
   });
 
   it("leaves forms, code and Distill's hidden boxes alone", () => {

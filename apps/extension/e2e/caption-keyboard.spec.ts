@@ -97,6 +97,13 @@ test("keyboard: Tab reaches the strip from the page; every control in the row an
   await frame.getByTestId("cap-more-btn").focus();
   await page.keyboard.press("Enter");
   await expect(frame.getByTestId("cap-more")).toBeVisible();
+  // U-09: focus goes into More, on the chosen part's tab; and Tab from the row's last control goes on into More, not
+  // out to the page. Where it ran is said, not a tab stop that does nothing.
+  await expect(frame.locator('[role="tab"][aria-selected="true"]')).toBeFocused();
+  await frame.getByTestId("cap-original").focus();
+  await page.keyboard.press("Tab");
+  await expect(frame.locator('[role="tab"][aria-selected="true"]')).toBeFocused();
+  await expect(frame.getByTestId("cap-chip")).not.toHaveAttribute("tabindex", /.*/);
   await settled(page);
   const parts = await frame.getByRole("tab").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? ""));
   expect(parts.length).toBeGreaterThanOrEqual(4);

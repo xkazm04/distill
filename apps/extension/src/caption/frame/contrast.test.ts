@@ -2,6 +2,8 @@
 // (color-mix in srgb, a share of a role over the strip's card). Text needs 4.5:1 (WCAG 1.4.3); focus rings, the
 // selected tab's bar, a switch and its track need 3:1 against what is around them (1.4.11). The same table is in
 // docs/caption.md ("Round 5, r5-10"); `PRINT_CONTRAST=1 npx vitest run contrast` prints it.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BRAND_DARK, BRAND_LIGHT } from "@distill/web/ui/theme/brand";
 import type { ColorRole, ThemeBinding } from "@distill/web/ui/theme/roles";
@@ -32,6 +34,7 @@ export const STRIP_PAIRS: Pair[] = [
   { what: "Quiet text (notes, the model line, counts, a row's second line)", fg: "--muted", bg: "--card", min: 4.5 },
   { what: "Text on a kit wash (facts, chips, a waiting bar's row)", fg: "--fg", bg: { role: "--fg", share: 0.09 }, min: 4.5 },
   { what: "Quiet text on a kit wash", fg: "--muted", bg: { role: "--fg", share: 0.09 }, min: 4.5 },
+  { what: "A link drawn as a button (Call, Write: a.btn takes --fg, U-03)", fg: "--fg", bg: "--card", min: 4.5 },
   { what: "A button under the pointer", fg: "--fg", bg: { role: "--fg", share: 0.07 }, min: 4.5 },
   { what: "An open button (More, aria-expanded)", fg: "--fg", bg: { role: "--fg", share: 0.08 }, min: 4.5 },
   { what: "A chip under the pointer", fg: "--fg", bg: { role: "--fg", share: 0.15 }, min: 4.5 },
@@ -73,5 +76,16 @@ describe("the strip's colour pairs, from the theme roles", () => {
       return `| ${p.what} | \`${show(p.fg)}\` on \`${show(p.bg)}\` | ${p.min}:1 | ${l} | ${d} |`;
     });
     console.log(["| Pair | Roles | Needs | Light | Dark |", "| --- | --- | --- | --- | --- |", ...rows].join("\n"));
+  });
+});
+
+// U-03: a link drawn as a button keeps the strip's ink. Without its own colour an <a class="btn"> is the browser's link
+// blue (#0000EE), 1.58:1 on the dark strip; the pairs above only hold if the CSS really paints it with the roles.
+describe("links drawn as buttons", () => {
+  const css = readFileSync(join(__dirname, "caption.css"), "utf8");
+  const rule = (sel: RegExp) => css.match(new RegExp(`${sel.source}[^{]*\\{([^}]*)\\}`))?.[1] ?? "";
+  it("a.btn and a.btn:visited take --fg; a primary one its lettering", () => {
+    expect(rule(/a\.btn, a\.btn:visited/)).toMatch(/color:\s*var\(--fg\)/);
+    expect(rule(/a\.btn\.primary, a\.btn\.primary:visited/)).toMatch(/color:\s*var\(--accent-fg\)/);
   });
 });

@@ -252,6 +252,7 @@ test("caption links: a note says where each link goes, Copy clean link, none on 
   expect(await note(page)).toBeNull();
   await away();
   await frame.getByTestId("cap-more-btn").click();
+  await showPart(frame, "cap-links"); // U-04: More opens on the page's best part again, not on the last one chosen
   await sw.click();
   await expect(sw).toBeChecked();
   await frame.getByTestId("cap-more-btn").click();

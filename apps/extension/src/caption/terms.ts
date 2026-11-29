@@ -228,7 +228,11 @@ function takeOut(): void {
   quietly(() => { for (const s of splits.reverse()) unwrap(s); });
 }
 
-function putIn(ctx: CleanContext): { prices: number; dates: number } {
+/** What was written; `unpriced`: prices in another currency than the reader's that the page shows but that could not
+ *  be written (no rates), omitted when none (U-07: the rates' failure is said only where it hides something). */
+type Written = { prices: number; dates: number; unpriced?: number };
+
+function putIn(ctx: CleanContext): Written {
   const s = state;
   if (!s || !s.req.on || ctx.doc.documentElement.hasAttribute(ORIGINAL)) return { prices: 0, dates: 0 };
   const locale = s.req.locale || navigator.language || "en";
@@ -240,9 +244,11 @@ function putIn(ctx: CleanContext): { prices: number; dates: number } {
   const inTables = s.req.rates ? tablePrices(rootsOf(ctx)) : new Map<Text, FoundPrice>();
   let prices = 0;
   let datesN = 0;
+  let unpriced = 0;
   quietly(() => {
     for (const node of nodes) {
       if (!node.isConnected) continue;
+      if (!s.req.rates) unpriced += findPrices(node.data, lang).filter((p) => p.currency !== currency).length;
       const adds = additions(node.data, { lang, locale, currency, rates: s.req.rates, dates, extra: inTables.get(node) });
       const split = adds.length ? wrap(ctx.doc, node, adds) : null;
       if (!split) continue;
@@ -260,11 +266,11 @@ function putIn(ctx: CleanContext): { prices: number; dates: number } {
     s.style.textContent = CSS;
     (ctx.doc.head ?? ctx.doc.documentElement).append(s.style);
   }
-  return { prices, dates: datesN };
+  return unpriced ? { prices, dates: datesN, unpriced } : { prices, dates: datesN };
 }
 
 /** On (with the reader's currency, locale and the rates, when there are rates) or off. Returns what is written now. */
-export function setTerms(ctx: CleanContext, req: TermsRequest): { prices: number; dates: number } {
+export function setTerms(ctx: CleanContext, req: TermsRequest): Written {
   takeOut();
   if (!state || state.doc !== ctx.doc) state = { doc: ctx.doc, ctx, req, splits: [], style: state?.style ?? null };
   state.req = req;

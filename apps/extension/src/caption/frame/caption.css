@@ -9,7 +9,9 @@ button { font: inherit; color: inherit; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .cap { background: var(--card); border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
-.cap-in { max-width: 992px; margin: 0 auto; padding: 0 16px; }
+.cap-in { max-width: 992px; margin: 0 auto; padding: 0 16px; display: flex; flex-direction: column; }
+/* U-09: More comes after the row in the DOM (Tab goes from the row into it) and is drawn above it */
+.cap-in > .more { order: -1; }
 
 /* first sight: one slim row */
 .row { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 5px 0; }
@@ -100,7 +102,9 @@ button { font: inherit; color: inherit; }
 /* Call, Write or Open in one slot, so Copy and Show on page line up row under row. */
 .contact .k-acts { justify-content: flex-start; }
 .contact-main { flex: 0 0 64px; display: inline-flex; }
-a.btn { text-decoration: none; }
+/* U-03: a link drawn as a button (Call, Write, Open) is the button's ink, never the browser's link blue */
+a.btn, a.btn:visited { color: var(--fg); text-decoration: none; }
+a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
 
 /* Round 1, W3. #9 Ready to send?: the form's count in the row, and its line in More. */
 .form-next { font-variant-numeric: tabular-nums; }

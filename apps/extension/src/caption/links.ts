@@ -10,7 +10,7 @@
 // link, Tab goes on to the page's next stop.
 import { describeLink, PROGRAM_FILE_TYPES, type LinkNote } from "@distill/engine";
 import type { CleanContext } from "./context";
-import { NOTE_CSS as BASE_NOTE_CSS } from "./marks";
+import { NOTE_CSS as BASE_NOTE_CSS, noteFloor, noteTop } from "./marks";
 
 const ORIGINAL = "data-distill-original";
 const HIDE = "data-distill-hide";
@@ -169,9 +169,8 @@ function show(s: State, a: HTMLAnchorElement): void {
   const r = rects[0] ?? a.getBoundingClientRect();
   const last = rects[rects.length - 1] ?? r;
   const w = box.offsetWidth, h = box.offsetHeight;
-  const vw = s.win.innerWidth, vh = s.win.innerHeight;
-  let top = last.bottom + 6;
-  if (top + h > vh - STRIP_ROOM) top = Math.max(4, r.top - 6 - h);
+  const vw = s.win.innerWidth;
+  const top = noteTop(last.bottom + 6, r.top - 6, h, noteFloor(s.doc, s.win, STRIP_ROOM));
   const left = Math.max(8, Math.min(r.left, vw - w - 8));
   host.style.setProperty("left", `${Math.round(left)}px`, "important");
   host.style.setProperty("top", `${Math.round(top)}px`, "important");

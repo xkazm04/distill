@@ -159,3 +159,36 @@ test("explain: the keyboard reaches it: Tab to Explain, Enter, Esc", async ({ di
   await page.keyboard.press("Escape");
   await expect(up(page)).toHaveCount(0);
 });
+
+test("explain on a phone: the offer for words just above the strip sits clear of it, and its press lands (U-10)", async ({ distill }) => {
+  const tab = await distill.openTab("caption-explain");
+  const page = tab.page;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeModel(distill.worker);
+  expect(await startCaption(distill.worker, tab.id)).toBe(true);
+  await firstSight(await captionFrame(page));
+
+  // The words a little above the strip's top, where a note below them would land under the strip.
+  const stripTop = () => page.locator("distill-caption").evaluate((e) => e.getBoundingClientRect().top);
+  const top0 = await stripTop();
+  expect(await select(page, "dph", "kontrolní")).toBe(true);
+  await page.evaluate((y) => {
+    const words = (getSelection() as Selection).getRangeAt(0).getBoundingClientRect();
+    getSelection()?.removeAllRanges();
+    scrollBy({ top: words.bottom - (y - 12), behavior: "instant" });
+  }, top0);
+  await page.waitForTimeout(300);
+  expect(await select(page, "dph", "kontrolní")).toBe(true);
+  await expect(noteButton(page, "Explain")).toBeVisible();
+  const words = await page.evaluate(() => getSelection()?.getRangeAt(0).getBoundingClientRect().toJSON() as DOMRect);
+  expect(words.bottom, "the words are just above the strip").toBeLessThan(await stripTop());
+  const box = await page.locator("distill-explain-note").boundingBox();
+  const top = await stripTop();
+  expect(box && box.y + box.height <= top, `the offer ${JSON.stringify(box)} ends above the strip at ${top}`).toBe(true);
+  // A real press (Playwright refuses one the strip would intercept).
+  await noteButton(page, "Explain").click();
+  await expect(note(page)).toHaveAttribute("data-phase", "shown", { timeout: 10_000 });
+  const shown = await page.locator("distill-explain-note").boundingBox();
+  const top2 = await stripTop();
+  expect(shown && shown.y + shown.height <= top2 && shown.y >= 0, `the answer ${JSON.stringify(shown)} clear of the strip at ${top2}`).toBe(true);
+});
