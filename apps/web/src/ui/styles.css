@@ -221,16 +221,20 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--ra
   background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius); padding: var(--space-4) var(--space-4);
   margin: var(--space-3) 0;
 }
-.node h3 { margin-top: 0; }
+.node h3 { margin: 0; }
+/* The card's head: the title (with a tone label only on a warning or a deadline) and, at the right, one quiet link to
+   where it came from in the page. */
+.node-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.node-titles { min-width: 0; display: grid; gap: var(--space-1); }
+.node-head > :last-child:not(.node-titles) { margin-left: auto; flex: none; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--space-2); }
 .facts dt { color: var(--muted); font-size: var(--text-sm); }
 .facts dd { margin: 0; font-weight: 600; font-family: var(--font-display); font-size: var(--text-lg); }
 .callout-warning { border-color: var(--warn-fg); border-left-width: 4px; background: var(--warn-bg); color: var(--warn-fg); }
 .callout-deadline { border-left: 4px solid var(--accent); }
-.tone-label { font-weight: 700; margin: 0; text-transform: uppercase; font-size: var(--text-xs); letter-spacing: .05em; color: var(--muted); }
+.tone-label { font-weight: 700; margin: 0; font-size: var(--text-sm); color: var(--muted); }
 .checklist { list-style: none; padding-left: 0; }
 .timeline { padding-left: var(--space-6); }
-.sources { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--muted); }
 
 /* The original page renders as the browser renders it: on the system canvas, in its own light scheme. */
 .original-frame { display: block; width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); background: Canvas; color-scheme: light; }
@@ -480,12 +484,14 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--ra
 .ws-empty h3 { font-size: var(--text-xl); margin-bottom: var(--space-2); }
 .ws-empty p { color: var(--muted); }
 
-/* New layout: a two-column grid; comparisons and key facts take the full width */
+/* New layout: a two-column grid; the summary, comparisons and key facts take the full width, and Recast widens a card
+   that would sit alone in its row (no holes). */
 .layout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); max-width: 68rem; align-items: start; }
 .workspace .node { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .node-wide { grid-column: 1 / -1; }
 .workspace .node p, .workspace .node ol, .workspace .node ul { margin: 0; font-size: var(--text-md); line-height: 1.5; }
-.workspace .callout-warning .tone-label, .workspace .callout-warning .sources { color: var(--warn-fg); }
+.workspace .node-summary > p { font-size: var(--text-lg); }
+.workspace .callout-warning .tone-label, .workspace .callout-warning .src, .workspace .callout-warning .src-list summary { color: var(--warn-fg); }
 .workspace .callout-deadline { background: var(--note-bg); }
 .workspace .node table { width: 100%; font-size: var(--text-md); }
 .workspace .node th, .workspace .node td { border: 0; border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-3); }
@@ -493,12 +499,26 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--ra
 .workspace .node tbody th { background: transparent; color: var(--muted); font-weight: 600; }
 .workspace .facts { margin: 0; }
 .workspace .facts > div { background: var(--bg); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
-.workspace .node .sources { margin-top: auto; padding-top: var(--space-1); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.src {
-  max-width: 100%; min-height: 1.75rem; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+/* Where a card came from: one quiet text link ("Source", or "Sources (n)" opening a small list of the blocks). */
+.src, .src-list > summary {
+  max-width: 100%; min-height: var(--control-sm); padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--muted); font: inherit; font-size: var(--text-sm); text-decoration: underline;
+  text-decoration-color: var(--hairline); text-underline-offset: .2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
 }
-.src:hover { border-color: currentColor; color: var(--fg); }
+.src-list > summary { display: inline-flex; align-items: center; list-style: none; }
+.src-list > summary::-webkit-details-marker { display: none; }
+.src:hover, .src-list > summary:hover { color: var(--fg); text-decoration-color: currentColor; }
+.src-list { position: relative; }
+.layout-grid > .node:has(.src-list[open]) { position: relative; z-index: 6; } /* the open list paints over the next card */
+.src-list > ul {
+  position: absolute; right: 0; top: 100%; z-index: 5; margin: var(--space-1) 0 0; padding: var(--space-1); list-style: none;
+  min-width: 12rem; max-width: min(20rem, 80vw); background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+.src-list .src { display: block; width: 100%; text-align: left; text-decoration: none; color: var(--fg); }
+.src-list .src:hover { background: var(--surface-hover); }
+.recast .btn-icon { width: var(--control-sm); padding: 0; }
+.recast .ws-wait { color: var(--fg); font-size: var(--text-md); }
 .ws-why { margin-bottom: var(--space-3); font-size: var(--text-sm); }
 
 /* ---- waiting and arriving: skeletons with a shimmer, then a staggered rise (all through the motion vocabulary) ---- */

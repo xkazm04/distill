@@ -345,10 +345,10 @@ describe("Recast", () => {
     runMock.mockResolvedValue(layout);
     const view = (p: PageModel) => <Recast page={p} enabled fallback={<p>focus</p>} onSource={() => undefined} />;
     await render(view(page()));
-    expect(q("recast-count")?.textContent).toContain("1 section built from the page");
+    expect(q("recast-count")?.textContent).toBe("1 section");
     await act(async () => root!.render(<p>other tab</p>));
     await render(view(page())); // a new object for the same page
-    expect(q("recast-count")?.textContent).toContain("1 section built from the page");
+    expect(q("recast-count")?.textContent).toBe("1 section");
     expect(runMock).toHaveBeenCalledTimes(1);
   });
 
@@ -384,6 +384,39 @@ describe("Recast", () => {
     expect(runMock).toHaveBeenCalledTimes(1); // the layout call only; the page as written asked nothing
     expect(el.querySelector('[role="radiogroup"]')).toBeNull();
     expect(el.textContent).toContain("The page as written");
+  });
+
+  it("a quiet layout: no grid holes, one source link per card, tone labels only on warnings, the dropped count on screen", async () => {
+    runMock.mockResolvedValue(ok({
+      version: 1,
+      nodes: [
+        { kind: "summary", text: "Open Monday.", sourceBlockIds: ["b1"] },
+        { kind: "steps", title: "What to bring", items: ["Passport"], sourceBlockIds: ["b0", "b1"] },
+        { kind: "callout", tone: "warning", text: "Closed on holidays.", sourceBlockIds: [] },
+        { kind: "callout", tone: "info", text: "Parking nearby.", sourceBlockIds: [] },
+        { kind: "poem", text: "not in the vocabulary", sourceBlockIds: [] },
+      ],
+    }));
+    await render(<Recast page={page()} enabled fallback={<p>focus</p>} onSource={() => undefined} />);
+    expect(q("recast-count")?.textContent).toBe("4 sections, 1 left out");
+    const cards = [...el.querySelectorAll(".layout-grid > .node")];
+    // summary wide; steps + warning share a row; the info callout would sit alone at the end, so it spans the row too.
+    expect(cards.map((c) => c.classList.contains("node-wide"))).toEqual([true, false, false, true]);
+    expect([...el.querySelectorAll(".tone-label")].map((t) => t.textContent)).toEqual(["Warning"]);
+    expect(cards[0]?.querySelector(".src")?.textContent).toBe("Source");
+    expect(cards[1]?.querySelector(".src-list summary")?.textContent).toBe("Sources (2)");
+    expect(cards[1]?.querySelectorAll(".src")).toHaveLength(2);
+    expect(q("recast-rebuild")?.getAttribute("aria-label")).toBe("Rebuild the layout");
+  });
+});
+
+describe("wideNodes", () => {
+  it("spans a half-width node that would sit alone before a wide one, or last", async () => {
+    const { wideNodes } = await import("./Recast");
+    const n = (kind: string) => ({ kind, sourceBlockIds: [] }) as unknown as import("@distill/engine").RecastNode;
+    expect(wideNodes([n("steps"), n("checklist")])).toEqual([false, false]);
+    expect(wideNodes([n("steps"), n("comparison"), n("steps"), n("timeline"), n("callout")])).toEqual([true, true, false, false, true]);
+    expect(wideNodes([n("summary"), n("keyFacts")])).toEqual([true, true]);
   });
 });
 

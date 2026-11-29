@@ -1,4 +1,5 @@
 // DOM helpers shared by the web host (iframe document) and the extension content script. No React here.
+import { detectLang } from "@distill/engine";
 import { readableColor, toHex } from "./theme/derive";
 
 const MARK = "data-distill-mark";
@@ -150,11 +151,24 @@ export function applyHighlight(doc: Document, fieldIds: readonly string[], color
   els[0]?.scrollIntoView?.({ block: "center" });
 }
 
-/** Turn pasted text into a minimal document so it can go through the same extraction as any page. */
+/** A name for pasted text: its first six words, so the sidebar and the header say which paste it is. */
+export function pastedName(text: string, words = 6): string {
+  const all = text.trim().split(/\s+/).filter(Boolean);
+  if (!all.length) return "Pasted text";
+  return all.length > words ? `${all.slice(0, words).join(" ")}...` : all.join(" ");
+}
+
+/**
+ * Turn pasted text into a minimal document so it can go through the same extraction as any page. Its title is its
+ * first words; its language is named from its own words (on this device, no AI) when that is sure, so a pasted Czech
+ * letter is read as Czech rather than as a page of unknown language.
+ */
 export function textToHtml(text: string): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Pasted text</title></head><body><article>${paras
+  const { lang } = detectLang(text);
+  const langAttr = /^[a-z]{2,3}$/.test(lang) && lang !== "und" ? ` lang="${lang}"` : "";
+  return `<!doctype html><html${langAttr}><head><meta charset="utf-8"><title>${esc(pastedName(text))}</title></head><body><article>${paras
     .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
     .join("")}</article></body></html>`;
 }

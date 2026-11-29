@@ -172,10 +172,9 @@ export function LetterView({ file, readerLang = loadLocalSettings().readerLang, 
       <div className="letter-grid">
         <figure className="letter-photo">
           {preview ? <img src={preview} alt="The photo of your letter" data-testid="letter-thumb" /> : <span className="sk letter-photo-wait" aria-hidden="true" />}
-          <figcaption className="muted">Kept on this device only while this page is open.</figcaption>
         </figure>
         <section className="letter-result" aria-live="polite" aria-busy={phase.kind === "reading" || phase.kind === "preparing"}>
-          <Result phase={phase} streamed={streamed} model={model} onRead={(p) => void read(p)} onConsent={() => setPhase({ kind: "consent" })}
+          <Result phase={phase} streamed={streamed} model={model} modelState={modelState} onRead={(p) => void read(p)} onConsent={() => setPhase({ kind: "consent" })}
             onBack={onBack} onAnother={onAnother} />
         </section>
       </div>
@@ -187,13 +186,15 @@ interface ResultProps {
   phase: Phase;
   streamed: string;
   model: LocalModel;
+  /** What the device's model can do, so the consent says the same thing the download offer said a click before. */
+  modelState: LocalModelState | "checking";
   onRead: (place: Place) => void;
   onConsent: () => void;
   onBack: () => void;
   onAnother: () => void;
 }
 
-function Result({ phase, streamed, model, onRead, onConsent, onBack, onAnother }: ResultProps) {
+function Result({ phase, streamed, model, modelState, onRead, onConsent, onBack, onAnother }: ResultProps) {
   const another = <button type="button" className="btn" onClick={onAnother} data-testid="letter-another">Read another letter</button>;
   switch (phase.kind) {
     case "preparing":
@@ -223,8 +224,10 @@ function Result({ phase, streamed, model, onRead, onConsent, onBack, onAnother }
         <div className="letter-panel letter-consent" data-testid="letter-consent">
           <h2>Read it in the cloud?</h2>
           <p>
-            This device cannot read photos with its own AI yet. You can send this photo to the cloud to read it. It will
-            contain what the letter shows: names, addresses, amounts.
+            {modelState === "downloadable" || modelState === "downloading"
+              ? "Reading on this device needs the model first. Or you can send this photo to the cloud to read it now."
+              : "This device cannot read photos with its own AI. You can send this photo to the cloud to read it."}{" "}
+            It will contain what the letter shows: names, addresses, amounts.
           </p>
           <p className="letter-buttons">
             <button type="button" className="btn btn-primary" onClick={() => onRead("cloud")} data-testid="letter-send-cloud">Send this photo to the cloud</button>
@@ -281,11 +284,13 @@ function Waiting({ words }: { words: string }) {
   );
 }
 
+/** The developer's way to read photos on the device, behind a disclosure: a Chrome setting, not end-user words. */
 function FlagHint() {
   return (
-    <p className="muted letter-hint" data-testid="letter-flag-hint">
-      To have photos read on this device instead, Chrome needs the setting <code>{MULTIMODAL_FLAG}</code> turned on.
-    </p>
+    <details className="muted letter-hint" data-testid="letter-flag-hint">
+      <summary>Read photos on this device instead</summary>
+      <p>Chrome reads photos with its own AI when the setting <code>{MULTIMODAL_FLAG}</code> is turned on.</p>
+    </details>
   );
 }
 
@@ -309,12 +314,16 @@ function Reading({ read, meta, onRetry, another }: { read: LetterRead; meta: AiM
       </div>
     );
   }
-  const facts: [string, string | undefined, string][] = [
-    ["From", letter.sender, "sender"],
-    ["About", letter.subject, "subject"],
+  // What the person must act on leads (deadline, amount), then what to do; who sent it and about what are quiet.
+  const key: [string, string | undefined, string][] = [
     ["Deadline", letter.deadline, "deadline"],
     ["Amount due", letter.amountDue, "amount"],
   ];
+  const about: [string, string | undefined, string][] = [
+    ["From", letter.sender, "sender"],
+    ["About", letter.subject, "subject"],
+  ];
+  const shown = (rows: [string, string | undefined, string][]) => rows.filter(([, v]) => v);
   return (
     <article className="letter-panel letter-read" data-testid="letter-read">
       <p className="result-meta">
@@ -322,9 +331,9 @@ function Reading({ read, meta, onRetry, another }: { read: LetterRead; meta: AiM
         {letter.lang && <span className="muted">Written in {langName(letter.lang)}</span>}
       </p>
       <p className="letter-summary" data-testid="letter-summary">{letter.summary}</p>
-      {facts.some(([, v]) => v) && (
-        <dl className="letter-facts">
-          {facts.filter(([, v]) => v).map(([label, v, id]) => (
+      {shown(key).length > 0 && (
+        <dl className="letter-key">
+          {shown(key).map(([label, v, id]) => (
             <div key={id} className={`letter-fact letter-fact-${id}`}>
               <dt>{label}</dt>
               <dd data-testid={`letter-${id}`}>{v}</dd>
@@ -344,6 +353,16 @@ function Reading({ read, meta, onRetry, another }: { read: LetterRead; meta: AiM
         </ol>
       ) : (
         <p className="muted">The reading found nothing you have to do.</p>
+      )}
+      {shown(about).length > 0 && (
+        <dl className="letter-about">
+          {shown(about).map(([label, v, id]) => (
+            <div key={id}>
+              <dt>{label}</dt>
+              <dd data-testid={`letter-${id}`}>{v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {left}
       <p className="muted letter-check">An AI read this from a photo. Check the dates and amounts against the letter before you act.</p>

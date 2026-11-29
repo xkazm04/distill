@@ -110,7 +110,13 @@ describe("LetterView", () => {
     await open();
 
     expect(q("letter-consent")?.textContent).toContain("It will contain what the letter shows: names, addresses, amounts.");
-    expect(q("letter-flag-hint")?.textContent).toContain("chrome://flags/#prompt-api-for-gemini-nano-multimodal-input");
+    expect(q("letter-consent")?.textContent).toContain("This device cannot read photos with its own AI.");
+    // The Chrome setting is developer words: behind a closed disclosure, not in the body text.
+    const hint = q("letter-flag-hint") as HTMLDetailsElement;
+    expect(hint.tagName).toBe("DETAILS");
+    expect(hint.open).toBe(false);
+    expect(hint.querySelector("summary")?.textContent).toBe("Read photos on this device instead");
+    expect(hint.textContent).toContain("chrome://flags/#prompt-api-for-gemini-nano-multimodal-input");
     expect(runMock).not.toHaveBeenCalled();
 
     await click(q("letter-send-cloud"));
@@ -170,6 +176,30 @@ describe("LetterView", () => {
     expect(ai.downloadLocalModel).toHaveBeenCalled();
     expect((runMock.mock.calls[0] as unknown[])[4]).toMatchObject({ place: "device" });
     expect(q("letter-summary")).toBeTruthy();
+  });
+
+  it("says the same thing on the consent as on the download offer a click before", async () => {
+    env.model = "downloadable";
+    await open();
+    expect(q("letter-download")?.textContent).toContain("once the model is downloaded");
+    await click(q("letter-cloud-instead"));
+    expect(q("letter-consent")?.textContent).toContain("Reading on this device needs the model first.");
+    expect(q("letter-consent")?.textContent).not.toContain("cannot read photos");
+    expect(q("letter-consent")?.textContent).toContain("It will contain what the letter shows: names, addresses, amounts.");
+    expect(runMock).not.toHaveBeenCalled();
+  });
+
+  it("leads the result with the deadline and the amount, then what to do; who sent it comes last, quietly", async () => {
+    runMock.mockResolvedValue(result(answer));
+    await open();
+    const order = ["source-chip", "letter-summary", "letter-deadline", "letter-amount", "letter-actions", "letter-sender", "letter-subject"]
+      .map((id) => q(id));
+    order.forEach((n, i) => expect(n, String(i)).toBeTruthy());
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `${i}`).toBeTruthy();
+    }
+    expect(q("letter-deadline")?.closest(".letter-key")).toBeTruthy();
+    expect(q("letter-sender")?.closest(".letter-about")).toBeTruthy();
   });
 
   it("shows a failed run in plain words with Try again", async () => {

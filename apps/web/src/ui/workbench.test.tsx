@@ -251,7 +251,9 @@ describe("pointing at the source in the original", () => {
     const host = new PaneHost();
     await mount(host, "recast");
     const src = el.querySelector<HTMLButtonElement>(".src")!;
-    expect(src.textContent).toBe("The office is open on Monday.");
+    // One quiet link per card; the block's first words name it on hover.
+    expect(src.textContent).toBe("Source");
+    expect(src.title).toBe("Show in the page: The office is open on Monday.");
     await act(async () => { src.click(); });
     expect(host.locate).toHaveBeenLastCalledWith({ blockId: "b1" });
     expect(selected()).toBe("tab-recast");

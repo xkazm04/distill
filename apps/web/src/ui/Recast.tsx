@@ -13,24 +13,62 @@ export function blockSnippet(text: string | undefined, words = 6): string {
   return all.length > words ? `${all.slice(0, words).join(" ")}...` : all.join(" ");
 }
 
-/** Kinds that need the full width of the layout grid. */
-const WIDE = new Set<RecastNode["kind"]>(["comparison", "keyFacts"]);
+/** Kinds that need the full width of the layout grid: the summary leads, key facts and comparisons need the room. */
+const WIDE = new Set<RecastNode["kind"]>(["summary", "comparison", "keyFacts"]);
+
+/**
+ * Which nodes span the full width, so the two-column grid has no holes: the wide kinds, plus a half-width node that
+ * would sit alone in its row (before a wide node, or last).
+ */
+export function wideNodes(nodes: readonly RecastNode[]): boolean[] {
+  const wide = nodes.map((n) => WIDE.has(n.kind));
+  let open = -1; // the index of a half-width node waiting for a partner in its row
+  wide.forEach((w, i) => {
+    if (w) {
+      if (open >= 0) wide[open] = true;
+      open = -1;
+    } else if (open >= 0) {
+      open = -1;
+    } else {
+      open = i;
+    }
+  });
+  if (open >= 0) wide[open] = true;
+  return wide;
+}
+
+/** Where a node came from: one quiet link per card ("Source", or "Sources (n)" opening the list). */
+function Sources({ ids, onSource, textOf }: { ids: readonly string[]; onSource: (blockId: string) => void; textOf?: (blockId: string) => string | undefined }) {
+  if (ids.length === 0) return null;
+  if (ids.length === 1) {
+    const words = blockSnippet(textOf?.(ids[0]!));
+    return (
+      <button type="button" className="src" onClick={() => onSource(ids[0]!)} title={words ? `Show in the page: ${words}` : "Show where this is in the page"}>
+        Source
+      </button>
+    );
+  }
+  return (
+    <details className="src-list">
+      <summary>Sources ({ids.length})</summary>
+      <ul>
+        {ids.map((id) => {
+          const words = blockSnippet(textOf?.(id));
+          return (
+            <li key={id}>
+              <button type="button" className="src" title="Show where this is in the page"
+                onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); onSource(id); }}>{words || "Show in the page"}</button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
 
 /** One component per kind of the closed vocabulary. Text goes in as React text: never HTML. */
-export function NodeView({ node, onSource, textOf, i = 0 }: { node: RecastNode; onSource: (blockId: string) => void; textOf?: (blockId: string) => string | undefined; i?: number }) {
-  const sources = node.sourceBlockIds.length > 0 && (
-    <p className="sources">
-      <span>From the page:</span>
-      {node.sourceBlockIds.slice(0, 3).map((id) => {
-        const words = blockSnippet(textOf?.(id));
-        return (
-          <button key={id} type="button" className="src" onClick={() => onSource(id)} title="Show where this is in the page">
-            {words || "show in page"}
-          </button>
-        );
-      })}
-    </p>
-  );
+export function NodeView({ node, onSource, textOf, i = 0, wide }: { node: RecastNode; onSource: (blockId: string) => void; textOf?: (blockId: string) => string | undefined; i?: number; wide?: boolean }) {
+  const sources = <Sources ids={node.sourceBlockIds.slice(0, 3)} onSource={onSource} textOf={textOf} />;
   let body: ReactNode;
   switch (node.kind) {
     case "summary":
@@ -65,21 +103,24 @@ export function NodeView({ node, onSource, textOf, i = 0 }: { node: RecastNode; 
       break;
   }
   const tone = node.kind === "callout" ? `callout-${node.tone ?? "info"}` : "";
-  const kindName = node.kind === "callout" ? (node.tone === "deadline" ? "Deadline" : node.tone === "warning" ? "Warning" : "Note") : KIND_NAMES[node.kind];
+  // A tone label only where it changes what the person does: a warning or a deadline. The kind names stay internal.
+  const toneName = node.kind === "callout" ? (node.tone === "deadline" ? "Deadline" : node.tone === "warning" ? "Warning" : null) : null;
+  const isWide = wide ?? WIDE.has(node.kind);
   return (
-    <section className={`node node-${node.kind} ${tone}${WIDE.has(node.kind) ? " node-wide" : ""}`} data-kind={node.kind} style={enter(i)}>
-      <p className="tone-label">{kindName}</p>
-      {node.title && <h3>{node.title}</h3>}
+    <section className={`node node-${node.kind} ${tone}${isWide ? " node-wide" : ""}`} data-kind={node.kind} style={enter(i)}>
+      {(toneName || node.title || node.sourceBlockIds.length > 0) && (
+        <div className="node-head">
+          <div className="node-titles">
+            {toneName && <p className="tone-label">{toneName}</p>}
+            {node.title && <h3>{node.title}</h3>}
+          </div>
+          {sources}
+        </div>
+      )}
       {body}
-      {sources}
     </section>
   );
 }
-
-const KIND_NAMES: Record<RecastNode["kind"], string> = {
-  summary: "Summary", keyFacts: "Key facts", steps: "Steps", checklist: "Checklist", comparison: "Comparison",
-  timeline: "Timeline", callout: "Note",
-};
 
 // ---- the built layout, kept per page ------------------------------------------------------------------------------
 // Switching tabs unmounts Recast. The last layout for the same page is kept here, so coming back shows it again with no
@@ -178,7 +219,10 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
 
   const rebuild = () => { built.delete(key); setAttempt((n) => n + 1); };
   const rebuildButton = (
-    <button type="button" className="btn btn-sm" onClick={rebuild} data-testid="recast-rebuild">Rebuild the layout</button>
+    <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={rebuild} data-testid="recast-rebuild"
+      aria-label="Rebuild the layout" title="Rebuild the layout">
+      <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" /></svg>
+    </button>
   );
 
   const note = (n: ReactNode) => <div className="ws-content">{n}</div>;
@@ -189,9 +233,12 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
       <section aria-labelledby="rc-h" className="recast">
         <div className="ws-toolbar">
           <h2 id="rc-h" className="ws-tool-label">New layout</h2>
-          <span role="status" className="muted">Building a clearer layout...</span>
         </div>
-        <div className="ws-content"><LayoutSkeleton /></div>
+        {/* One status line, right above the shape of what is coming (not in the toolbar's far corner). */}
+        <div className="ws-content">
+          <p role="status" className="ws-status ws-wait">Building a clearer layout...</p>
+          <LayoutSkeleton />
+        </div>
       </section>
     );
   }
@@ -206,7 +253,7 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
         {note(
           <p className="notice" role="status" data-testid="recast-fallback">
             Nothing could be shown in the new layout ({repair.dropped} could not be displayed), so here is the focus view.{" "}
-            {rebuildButton}
+            <button type="button" className="btn btn-sm" onClick={rebuild} data-testid="recast-rebuild">Rebuild the layout</button>
           </p>,
         )}
         {fallback}
@@ -215,12 +262,14 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
   }
   const n = repair.nodes.length;
   const texts = new Map(page.blocks.map((b) => [b.id, b.text]));
+  const wide = wideNodes(repair.nodes);
   return (
     <section aria-labelledby="rc-h" className="recast">
       <div className="ws-toolbar">
         <h2 id="rc-h" className="ws-tool-label">New layout</h2>
-        <span data-testid="recast-count">
-          {n} {n === 1 ? "section" : "sections"} built from the page{repair.dropped > 0 ? `, ${repair.dropped} could not be displayed` : ""}
+        {/* The door's count stays on screen (law): kept sections, and how many were left out. */}
+        <span data-testid="recast-count" className="muted">
+          {n} {n === 1 ? "section" : "sections"}{repair.dropped > 0 ? `, ${repair.dropped} left out` : ""}
         </span>
         <span className="ws-grow" />
         {rebuildButton}
@@ -228,10 +277,10 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
       </div>
       <div className="ws-content">
         {repair.dropped > 0 && repair.reasons.length > 0 && (
-          <details className="ws-why"><summary>Why some sections were left out</summary><ul>{repair.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
+          <details className="ws-why"><summary>Why {repair.dropped === 1 ? "1 section was" : `${repair.dropped} sections were`} left out</summary><ul>{repair.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
         )}
         <div className="layout-grid ws-enter">
-          {repair.nodes.map((node, i) => <NodeView key={i} node={node} onSource={onSource} textOf={(id) => texts.get(id)} i={i} />)}
+          {repair.nodes.map((node, i) => <NodeView key={i} node={node} onSource={onSource} textOf={(id) => texts.get(id)} i={i} wide={wide[i]} />)}
         </div>
       </div>
     </section>
