@@ -235,5 +235,7 @@ describe("deriveTheme property: every role bound, every floor met, deterministic
         expect(deriveTheme(seed, fallback)).toEqual(t);
       }
     }
-  });
+    // ~5 s of pure CPU on a quiet machine, so the 5 s default timed out whenever the full suite (or another job) ran
+    // beside it. The work and every assertion are unchanged; only the time it may take is.
+  }, 30_000);
 });
