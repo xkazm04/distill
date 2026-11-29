@@ -47,7 +47,7 @@ export function App() {
   const home = route.kind === "home" || (route.kind === "page" && !pasted) || (route.kind === "pdf" && !opened) || (route.kind === "letter" && !letterPhoto);
   if (route.kind === "letter" && letterPhoto) {
     return (
-      <div className="shell shell-home-page">
+      <div className="shell shell-letter">
         <Header />
         <LetterView file={letterPhoto} onBack={() => { location.hash = "#/"; }}
           onAnother={() => { letterPhoto = null; location.hash = "#/"; }} />
