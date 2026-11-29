@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { BRAND_DARK, BRAND_LIGHT, INK } from "../ui/theme/brand";
 import { ROLES } from "../ui/theme/roles";
-import { grain, SHELL_TOKENS } from "./shell";
+import { grain, SHELL_LIGHT, SHELL_TOKENS } from "./shell";
 import { BINDINGS, readPref, resolveMode, stampTheme, THEME_KEY } from "./theme";
 
 describe("resolveMode", () => {
@@ -80,6 +80,33 @@ describe("brand.css", () => {
     const rules = css.replace(/:root\s*\{[^}]*\}/g, "");
     expect(rules).not.toMatch(/(?<![\w.-])\d*\.?\d+m?s\b/);
     expect(rules).not.toMatch(/cubic-bezier\(/);
+  });
+});
+
+describe("sidebar buttons", () => {
+  /** WCAG 2.x contrast of two #rrggbb colours. */
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const shared = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../ui/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("would vanish in the page ink: light --fg on the aubergine ground is below 3:1 (why the rule below exists)", () => {
+    expect(contrast(BRAND_LIGHT["--fg"], INK.aubergine)).toBeLessThan(3);
+  });
+  it("take the sidebar ink, which reads on the sidebar ground at >= 4.5:1", () => {
+    expect(SHELL_LIGHT["--side-ink"]).toBe("var(--ink-paper)");
+    expect(SHELL_LIGHT["--side-ground"]).toBe("var(--ink-aubergine)");
+    expect(contrast(INK.paper, INK.aubergine)).toBeGreaterThanOrEqual(4.5);
+    expect(shared).toMatch(/\.ws-side \.btn:not\(\.btn-primary, \.btn-link\)\s*\{[^}]*color:\s*var\(--sb-fg\)/);
   });
 });
 

@@ -520,6 +520,16 @@ describe("the Agent view when the helper needs the person's OK", () => {
   });
 });
 
+describe("the Agent view with no helper bridge", () => {
+  it("an old #/.../handrail link opens Read instead of an empty panel, and says so to the shell", async () => {
+    const onTab = vi.fn();
+    await show({ host: new FakeHost(), initialTab: "handrail", onTab });
+    expect(selected()).toBe("tab-focus");
+    expect(onTab).toHaveBeenCalledWith("focus");
+    expect(el.textContent).toContain("Bring your passport.");
+  });
+});
+
 describe("the narrow form", () => {
   it("the strip of views changes the view in one click and marks the current one", async () => {
     await mount(new FakeHost());

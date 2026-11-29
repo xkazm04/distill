@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LocalModelState, AccountRow, AccountStatus, FieldError, FieldStructure, FormErrors, FormGuide, FormStructure, FormValues, GuideQuote, UserSettingsDoc, Wizard, WizardOption, WizardStep } from "@distill/engine";
-import { AI_WORDS, aiAvailable, aiWords, run } from "../ai";
+import { AI_WORDS, aiAvailable, aiWords, run, toAiError } from "../ai";
 import { isFirebaseConfigured } from "../firebase";
 import { getFormGuide, saveFormGuide } from "./data";
 import { engine } from "./engine";
 import { accentColor } from "./dom";
 import { setGuide } from "./guide";
 import { labelsKey, normLabel, type GuideStore } from "./guideStore";
-import { guideChangedText, guideChip, guideKind, guideSource, notFromGuideText, quoteCaption, type GuideLibrary } from "./guides";
+import { guideChangedText, guideChip, guideKind, guideLine, guideSource, notFromGuideText, quoteCaption, type GuideLibrary } from "./guides";
 import { clearProfile, loadProfile, rememberAnswers } from "./profile";
 import { clearPapers, loadPapers, proposePapers, rememberPapers } from "./papers";
 import { alreadyIn, languageName, toFormLanguage, translatorState } from "../translator";
@@ -34,18 +34,30 @@ export function basicFormat(f: FieldStructure): string | undefined {
   return KIND_FORMAT[f.kind];
 }
 
-/** Steps with no AI: one per field, quoting the page's own label as written. Used when no model can build a wizard. */
+/** A form's own label made fit for a step title: what comes before a required mark ("*") or a trailing colon. The rest
+ *  of the label (often how to write the answer, "ve tvaru DD.MM.RRRR") is returned as the hint. */
+export function cleanLabel(label: string): { title: string; hint?: string } {
+  const star = label.indexOf("*");
+  const head = (star >= 0 ? label.slice(0, star) : label).replace(/[\s:]+$/, "").trim();
+  const rest = star >= 0 ? label.slice(star + 1).replace(/^[\s*:]+/, "").trim() : "";
+  if (!head) return { title: label.trim() };
+  return rest ? { title: head, hint: rest } : { title: head };
+}
+
+/** Steps with no AI: one per field, titled with the page's own label (cleaned of the required mark). Used when no
+ *  model can build a wizard; the screen says why. */
 export function basicWizard(s: FormStructure, readerLang: string): Wizard {
   return {
     fingerprint: s.fingerprint,
     readerLang,
     steps: s.fields.map((f): WizardStep => {
-      const format = basicFormat(f);
+      const { title, hint } = cleanLabel(f.label);
+      const format = basicFormat(f) ?? hint;
       return {
         stepId: f.fieldId,
         fieldIds: [f.fieldId],
-        question: `Fill in: "${f.label}"`,
-        explanation: "This is the form's own label, as written on the page. Type what the form asks for.",
+        question: title,
+        explanation: "",
         ...(f.placeholder ? { example: f.placeholder } : {}),
         ...(format ? { expectedFormat: format } : {}),
       };
@@ -55,7 +67,8 @@ export function basicWizard(s: FormStructure, readerLang: string): Wizard {
 
 /** Where steps came from when no library guide covers them: a model (and where it ran), this person's saved guide,
  *  or the form's own labels. */
-type PathOrigin = { kind: "ai"; meta: AiMeta; droppedOptions?: number } | { kind: "cache" } | { kind: "basic"; why: string };
+type PathOrigin = { kind: "ai"; meta: AiMeta; droppedOptions?: number } | { kind: "cache" }
+  | { kind: "basic"; why: string; /** The AI was asked and failed in a way trying again can help (busy, a passing error). */ retry?: boolean };
 
 /** A guide from the library. Not an AI result: it has no AiMeta and never shows a device or cloud chip. When the form
  *  changed since the guide was written, `rest` says where the steps for the new or changed fields came from. */
@@ -82,7 +95,7 @@ export function originChip(o: Extract<Origin, { kind: "cache" | "basic" }>): { t
 
 function modelNote(state: LocalModel["state"]): string {
   switch (state) {
-    case "downloadable": return "Suggestions need the model on this device. Download it from the menu, or type your answers.";
+    case "downloadable": return "Suggestions and checks of your answers need the model on this device. Download it, or type your answers.";
     case "downloading": return "The model on this device is still downloading. Suggestions will work when it is ready.";
     case "checking": return "Checking whether suggestions can run on this device.";
     default: return AI_WORDS["device-only"];
@@ -325,7 +338,8 @@ async function pathWizard(s: FormStructure, readerLang: string, cache: boolean):
     failure = e; // fall through to the basic steps; run() already turned it into plain words
   }
   const why = failure !== null ? aiWords(failure) : aiAvailable() ? "The AI could not build the steps this time." : "AI is off.";
-  return { wizard: basicWizard(s, readerLang), origin: { kind: "basic", why } };
+  const retry = failure !== null ? toAiError(failure).retry : aiAvailable();
+  return { wizard: basicWizard(s, readerLang), origin: { kind: "basic", why, ...(retry ? { retry } : {}) } };
 }
 
 /** The library guide for this form in the reader's language, with the normal path's steps for any field it does not
@@ -949,10 +963,18 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         </div>
       )}
       {fromGuide && source && (
-        <div className={`notice wf-guide wf-guide-${guideKind(fromGuide.guide)}`} data-testid="guide-source" data-kind={guideKind(fromGuide.guide)}>
-          <p>
-            <strong>{fromGuide.guide.formName.en}</strong> <span className="muted" lang={fromGuide.guide.formLang}>({fromGuide.guide.formName.cs})</span>
-          </p>
+        // One line: the guide, who checked it (or draft / example) and the official instructions. The details open by
+        // themselves only when they warn: a draft, or a form that changed since the guide was written.
+        <details className={`notice wf-guide wf-guide-${guideKind(fromGuide.guide)}`} data-testid="guide-source" data-kind={guideKind(fromGuide.guide)}
+          open={guideKind(fromGuide.guide) === "draft" || fromGuide.changed > 0}>
+          <summary className="wf-guide-line">
+            <strong>{fromGuide.guide.formName.en}</strong>
+            <span aria-hidden="true"> · </span><span data-testid="guide-line">{guideLine(fromGuide.guide)}</span>
+            {source.link && (
+              <><span aria-hidden="true"> · </span><a href={fromGuide.guide.instructionsUrl} target="_blank" rel="noopener noreferrer">Official instructions</a></>
+            )}
+          </summary>
+          <p className="muted" lang={fromGuide.guide.formLang}>{fromGuide.guide.formName.cs}</p>
           <p>
             {source.before}
             {source.link && <a href={fromGuide.guide.instructionsUrl} target="_blank" rel="noopener noreferrer" data-testid="guide-instructions">{source.link}</a>}
@@ -965,7 +987,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
               {fromGuide.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
           )}
-        </div>
+        </details>
       )}
       {changed && (
         <div className="notice" role="status" data-testid="form-changed">
@@ -988,6 +1010,12 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
       {droppedOptions > 0 && (
         <p className="muted wf-saved" role="note" data-testid="options-dropped">
           {droppedOptions} {droppedOptions === 1 ? "choice" : "choices"} in your language could not be used, so {droppedOptions === 1 ? "it shows" : "they show"} as the form writes {droppedOptions === 1 ? "it" : "them"}.
+        </p>
+      )}
+      {origin?.kind === "basic" && origin.retry && (
+        <p className="notice notice-warn" role="status" data-testid="basic-why">
+          {origin.why === AI_WORDS.busy ? "The AI is busy right now" : origin.why.replace(/\.$/, "")}, so these steps use the form's own words, one per field.{" "}
+          <button type="button" className="btn btn-small" onClick={() => setNonce((n) => n + 1)} data-testid="basic-retry">Try again</button>
         </p>
       )}
       {restored && !changed && (
@@ -1035,7 +1063,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     {notFromGuideText(fromGuide.guide)} {fromGuide.rest && <PathChip origin={fromGuide.rest} />}
                   </p>
                 )}
-                <p className="wf-expl">{step.explanation}</p>
+                {step.explanation && <p className="wf-expl">{step.explanation}</p>}
                 {quote && fromGuide && (
                   <figure className="wf-official" data-testid="guide-quote">
                     <figcaption>{quoteCaption(fromGuide.guide, quote.lang)}:</figcaption>
@@ -1118,15 +1146,13 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                         <PageError text={errors.fields[f.fieldId]!.text} lang={errLang(errors.fields[f.fieldId]!)} fieldId={f.fieldId}
                           explained={explained[errorKey(readerLang, f.fieldId, errors.fields[f.fieldId]!.text)]} note={note} testId="field-error" />
                       )}
-                      {f.kind !== "file" && f.kind !== "checkbox" && (
+                      {f.kind !== "file" && f.kind !== "checkbox" && (localReady || growing[f.fieldId] !== undefined || !!aid[f.fieldId]) && (
                         <div className="field-tools">
-                          {localReady ? (
+                          {localReady && (
                             <>
                               {hasProfile && <button type="button" className="btn btn-small" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
                               {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-small" onClick={() => void check(f)}>Check this answer</button>}
                             </>
-                          ) : (
-                            <small className="muted" data-testid="suggest-note">{modelNote(model.state)}</small>
                           )}
                           {growing[f.fieldId] !== undefined
                             ? <span className="muted" aria-busy="true" data-testid="suggest-growing">Suggesting: {growing[f.fieldId]}</span>
@@ -1136,6 +1162,15 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     </div>
                   ))}
                 </div>
+                {/* Why suggestions and checks cannot run: said once per step, below its fields (never under each one). */}
+                {!localReady && stepFields.some((f) => f.kind !== "file" && f.kind !== "checkbox") && (
+                  <p className="muted wf-model-note" data-testid="suggest-note">
+                    {modelNote(model.state)}
+                    {model.state === "downloadable" && (
+                      <>{" "}<button type="button" className="btn btn-small" onClick={() => void model.download()} data-testid="suggest-download">Download</button></>
+                    )}
+                  </p>
+                )}
                 {problem && (
                   <div className="notice notice-warn" role="alert" data-testid="write-problem">
                     <p>{writeProblemText(problem, (id) => fields.get(id)?.label || id)}</p>

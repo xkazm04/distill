@@ -71,6 +71,7 @@ export function App() {
 
 const ICON: Record<string, ReactNode> = {
   form: <path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4" />,
+  guide: <path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10" />,
   article: <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" />,
   pricing: <path d="M4 5h16v14H4zM4 10h16M10 10v9" />,
   pasted: <path d="M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2" />,
@@ -79,7 +80,7 @@ const ICON: Record<string, ReactNode> = {
 };
 
 function NavIcon({ id }: { id: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICON[id]}</svg>;
+  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICON[id]}</svg>;
 }
 
 /** The sidebar's Pages: the three examples, the pasted page when there is one, and a way back to paste another. */

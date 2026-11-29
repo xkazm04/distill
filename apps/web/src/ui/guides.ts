@@ -82,6 +82,19 @@ export function guideSource(g: FormGuide): { before: string; link?: string; afte
   }
 }
 
+/** The guide notice's one line after the form's name: who checked it and when, or that it is a draft or an example.
+ *  A draft never reads as checked; a reviewed guide names its reviewer (the review law). */
+export function guideLine(g: FormGuide): string {
+  switch (guideKind(g)) {
+    case "reviewed":
+      return g.reviewer ? `checked by ${g.reviewer} on ${g.reviewedOn ?? ""}` : `checked on ${g.reviewedOn ?? ""}`;
+    case "demo":
+      return "example guide for a made-up form";
+    default:
+      return "draft, no person has checked it yet";
+  }
+}
+
 /** The notice when the form changed since the guide was written: `n` fields of the form on screen are new or changed. */
 export function guideChangedText(g: FormGuide, n: number): string {
   const when = g.status === "reviewed" && g.reviewedOn ? `checked on ${g.reviewedOn}` : `written on ${g.draftedOn}`;

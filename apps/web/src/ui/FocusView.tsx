@@ -57,6 +57,9 @@ interface Props {
   scrollToBlock?: string | null;
   /** Present only while the original is beside: the block the person points at or focuses, null when they leave. */
   onLocate?: (blockId: string | null) => void;
+  /** The page as written, with no AI run and no reading-level choice: the new layout's fallback after its AI call
+   *  failed, under that view's one notice. */
+  asWritten?: boolean;
 }
 
 const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: string }[] = [
@@ -65,7 +68,7 @@ const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: str
   { value: "original", label: "As written", hint: "The page text with no changes" },
 ];
 
-export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate }: Props) {
+export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false }: Props) {
   const [simple, setSimple] = useState<Simplified>({});
   const [meta, setMeta] = useState<AiMeta | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +79,7 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate 
   const [alreadyPlain, setAlreadyPlain] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const level = settings.readingLevel;
+  const level = asWritten ? "original" : settings.readingLevel;
   // Choosing "My agent" (or its connection coming and going) reads the page again with whoever does the work now.
   const agentOn = useAgentActive();
   const canAi = aiAvailable(agentOn);
@@ -143,21 +146,25 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate 
     <section aria-labelledby="focus-h" className="ws-read">
       <h2 id="focus-h" className="visually-hidden">Focus view</h2>
       <div className="ws-toolbar">
-        <span className="ws-tool-label" id={levelLabel}>Reading level</span>
-        <div className="seg levels" role="radiogroup" aria-labelledby={levelLabel}>
-          {LEVELS.map((l) => (
-            <label key={l.value} className={level === l.value ? "on" : ""} title={l.hint}>
-              <input type="radio" className="visually-hidden" name="level" value={l.value} checked={level === l.value}
-                onChange={() => onSettings({ ...settings, readingLevel: l.value })} />
-              <span>{l.label}</span>
-            </label>
-          ))}
-        </div>
-        <span className="muted ws-hint">{hint}</span>
+        {asWritten ? <span className="ws-tool-label">The page as written</span> : (
+          <>
+            <span className="ws-tool-label" id={levelLabel}>Reading level</span>
+            <div className="seg levels" role="radiogroup" aria-labelledby={levelLabel}>
+              {LEVELS.map((l) => (
+                <label key={l.value} className={level === l.value ? "on" : ""} title={l.hint}>
+                  <input type="radio" className="visually-hidden" name="level" value={l.value} checked={level === l.value}
+                    onChange={() => onSettings({ ...settings, readingLevel: l.value })} />
+                  <span>{l.label}</span>
+                </label>
+              ))}
+            </div>
+            <span className="muted ws-hint">{hint}</span>
+          </>
+        )}
         <span className="ws-grow" />
         {busy && <span role="status" className="muted">Making this easier to read...</span>}
         {meta && <SourceChip meta={meta} />}
-        {level !== "original" && !canAi && <span role="status" className="muted">AI is off, so this is the page text as written.</span>}
+        {!asWritten && level !== "original" && !canAi && <span role="status" className="muted">AI is off, so this is the page text as written.</span>}
       </div>
       <div className="ws-content">
         {error !== null && <AiProblem error={error} after="Showing the page as written." onRetry={() => setAttempt((n) => n + 1)} />}

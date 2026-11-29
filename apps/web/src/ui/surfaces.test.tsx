@@ -195,6 +195,21 @@ describe("Wayfill", () => {
     expect(q("origin-chip")?.getAttribute("title")).toContain("The AI is busy right now.");
   });
 
+  it("a busy AI says on screen why the steps are basic, and Try again asks the AI once more", async () => {
+    runMock.mockRejectedValueOnce(new AiError("busy"));
+    const s = form([field("a", "Jméno *")]);
+    const host = fakeHost(s, async () => ({ written: [], failed: [] }));
+    await render(<Wayfill host={host} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    expect(q("basic-why")?.textContent).toContain("The AI is busy right now, so these steps use the form's own words, one per field.");
+    expect(q("wf-step")?.querySelector("h3")?.textContent).toBe("Jméno");
+    expect(q("wf-step")?.querySelector(".wf-expl")).toBeNull();
+    runMock.mockResolvedValueOnce(wizardFor(s));
+    await click(q("basic-retry"));
+    expect(runMock).toHaveBeenCalledTimes(2);
+    expect(q("basic-why")).toBeNull();
+    expect(q("source-chip")).not.toBeNull();
+  });
+
   it("writeProblemText names several fields", () => {
     expect(writeProblemText({ fieldIds: ["a", "b"], unreachable: false }, (id) => id.toUpperCase())).toBe(
       'Could not fill in "A", "B" on the original form: the page did not take these answers, or Distill could not confirm it did. Please fill them in there yourself.',
@@ -358,6 +373,17 @@ describe("Recast", () => {
     await click(q("ai-retry"));
     expect(q("recast-count")).not.toBeNull();
     expect(runMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("a busy AI shows ONE notice over the page as written: the fallback runs no AI of its own", async () => {
+    runMock.mockRejectedValue(new AiError("busy"));
+    const asWritten = <FocusView page={page()} settings={settings} onSettings={() => undefined} asWritten />;
+    await render(<Recast page={page()} enabled fallback={<p>focus</p>} asWritten={asWritten} onSource={() => undefined} />);
+    expect(el.querySelectorAll('[data-testid="ai-problem"]')).toHaveLength(1);
+    expect(q("ai-problem")?.textContent).toContain("The AI is busy right now. Try again in a moment. Here is the page as written.");
+    expect(runMock).toHaveBeenCalledTimes(1); // the layout call only; the page as written asked nothing
+    expect(el.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(el.textContent).toContain("The page as written");
   });
 });
 

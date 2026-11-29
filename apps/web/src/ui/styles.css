@@ -197,7 +197,8 @@ html:has(.workspace) { font-size: 100%; }
 #root:has(> .workspace) > :not(.workspace) { margin-inline: 1rem; } /* the extension's own footer under the workbench */
 .workspace { container: ws / inline-size; font-size: .9375rem; line-height: 1.45; --ws-head: 3rem; --ws-stick: var(--ws-head); }
 .workspace h1, .workspace h2, .workspace h3 { margin: 0; line-height: 1.2; }
-.workspace svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Every inline icon sizes itself, so none depends on an ancestor (the model card also sits outside the workbench). */
+.icon { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Compact controls inside the workbench */
 .workspace .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.25rem; padding: .2rem .9rem; border-width: 1.5px; border-radius: .6rem; font-weight: 600; box-shadow: none; white-space: nowrap; }
@@ -260,6 +261,11 @@ html:has(.workspace) { font-size: 100%; }
 .ws-ghost:hover { color: var(--sb-fg); }
 .ws-navbtn kbd { font: 600 .72rem/1.15rem var(--font-body); min-width: 1.25rem; text-align: center; border: 1px solid var(--sb-line); border-bottom-width: 2px; border-radius: .3rem; color: var(--sb-muted); padding: 0 .25rem; }
 .ws-badge.chip { justify-self: start; margin-top: .1rem; font-size: .75rem; padding: 0 .5rem; background: var(--bg); color: var(--fg); border-color: var(--sb-drip); }
+/* A plain button on the sidebar ground takes the sidebar ink (on the web the ground is aubergine, the same colour as --fg
+   in light mode, so the page roles would paint it invisible). The model card keeps the page roles; primary and link
+   buttons keep their own colours. */
+.ws-side .btn:not(.btn-primary, .btn-link) { color: var(--sb-fg); border-color: var(--sb-line); }
+.ws-side .btn:not(.btn-primary, .btn-link):hover:not(:disabled) { background: var(--sb-hover); }
 .ws-sidefoot { margin-top: auto; padding: .5rem .75rem .9rem; display: grid; gap: .75rem; }
 
 /* The model card keeps the page roles, so the device and cloud colours keep their contrast on any ground. */
@@ -404,6 +410,8 @@ html:has(.workspace) { font-size: 100%; }
 .chip-guide::before { content: ""; width: .5em; height: .65em; border: 2px solid currentColor; border-left-width: 4px; border-radius: 1px; flex: none; }
 .chip-guide-draft { border-style: dashed; background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); }
 .chip-guide-demo { border-style: dotted; }
+.wf-guide > summary { cursor: pointer; overflow-wrap: anywhere; }
+.wf-guide[open] > summary { margin-bottom: .35rem; }
 .wf-guide p { margin: 0; }
 .wf-guide p + p { margin-top: .25rem; }
 .wf-guide-draft { background: var(--warn-bg); color: var(--warn-fg); border-left-color: var(--warn-fg); }
@@ -417,6 +425,8 @@ html:has(.workspace) { font-size: 100%; }
 .workspace .wf-card .nav { margin: .75rem 0 0; justify-content: flex-start; align-items: center; gap: .5rem; }
 .workspace .wf-card .notice .nav { margin-top: .3rem; }
 .wf-saved { font-size: .875rem; margin: .8rem 0 0; }
+.wf-model-note { margin: .6rem 0 0; font-size: .875rem; }
+.wf-model-note .btn { margin-left: .25rem; }
 .ws-empty { max-width: 34rem; padding: 1rem 0; }
 .ws-empty h3 { font-size: 1.25rem; margin-bottom: .4rem; }
 .ws-empty p { color: var(--muted); }

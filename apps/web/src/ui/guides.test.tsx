@@ -140,6 +140,11 @@ describe("a reviewed guide from the library", () => {
     expect(quote.querySelector("blockquote")?.textContent).toBe("Uveďte jméno a příjmení podle cestovního dokladu.");
     expect(q("guide-changed")).toBeNull();
     expect(q("not-from-guide")).toBeNull();
+    // One line names the guide, who checked it and when, and links the official instructions; the rest waits closed.
+    const line = q("guide-source")!.querySelector("summary")!;
+    expect(line.textContent).toBe("Report of a change · checked by Jana Testová on 2026-11-20 · Official instructions");
+    expect(line.querySelector("a")?.getAttribute("href")).toBe("https://ipc.gov.cz/navod");
+    expect((q("guide-source") as HTMLDetailsElement).open).toBe(false);
   });
 
   it("speaks Ukrainian to a Ukrainian reader, and is not used for a language the library does not carry", async () => {
@@ -197,6 +202,8 @@ describe("a draft is never shown as checked", () => {
     expect(q("guide-chip")?.className).toContain("chip-guide-draft");
     const source = q("guide-source")!;
     expect(source.className).toContain("wf-guide-draft");
+    expect((source as HTMLDetailsElement).open).toBe(true); // a draft warns, so its details are open
+    expect(q("guide-line")?.textContent).toBe("draft, no person has checked it yet");
     expect(source.textContent).toContain("This guide is a draft. No person has checked it against the official instructions yet, so do not rely on it.");
     expect(source.textContent).not.toMatch(/Checked against|Checked by|Checked guide/);
     expect(text()).not.toContain("Checked guide");
@@ -222,6 +229,7 @@ describe("a form that changed since the guide was checked", () => {
     await render(view(await form(changed), lib([await guide()])));
     expect(q("guide-chip")?.textContent).toBe("Checked guide");
     expect(q("guide-changed")?.textContent).toBe("This form changed since the guide was checked on 2026-11-20: 1 of its fields is new or different, so its step is not from the guide.");
+    expect((q("guide-source") as HTMLDetailsElement).open).toBe(true); // a changed form warns, so the details are open
     // The model saw a structure with the new field only.
     expect(runMock).toHaveBeenCalledTimes(1);
     const ctx = runMock.mock.calls[0]![3] as { structure: FormStructure };
@@ -245,7 +253,7 @@ describe("a form that changed since the guide was checked", () => {
     await render(view(await form(changed), lib([await guide()])));
     await click(button("Skip"));
     await click(button("Skip"));
-    expect(q("wf-step")?.querySelector("h3")?.textContent).toBe('Fill in: "Telefon"');
+    expect(q("wf-step")?.querySelector("h3")?.textContent).toBe("Telefon");
     expect(q("not-from-guide")?.querySelector("[data-testid=origin-chip]")?.textContent).toBe("No AI used");
   });
 
