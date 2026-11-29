@@ -79,7 +79,7 @@ const ICON: Record<string, ReactNode> = {
 };
 
 function NavIcon({ id }: { id: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICON[id]}</svg>;
+  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICON[id]}</svg>;
 }
 
 /** The sidebar's Pages: the three examples, the pasted page when there is one, and a way back to paste another. */

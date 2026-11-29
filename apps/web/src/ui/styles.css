@@ -197,7 +197,8 @@ html:has(.workspace) { font-size: 100%; }
 #root:has(> .workspace) > :not(.workspace) { margin-inline: 1rem; } /* the extension's own footer under the workbench */
 .workspace { container: ws / inline-size; font-size: .9375rem; line-height: 1.45; --ws-head: 3rem; --ws-stick: var(--ws-head); }
 .workspace h1, .workspace h2, .workspace h3 { margin: 0; line-height: 1.2; }
-.workspace svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Every inline icon sizes itself, so none depends on an ancestor (the model card also sits outside the workbench). */
+.icon { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Compact controls inside the workbench */
 .workspace .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.25rem; padding: .2rem .9rem; border-width: 1.5px; border-radius: .6rem; font-weight: 600; box-shadow: none; white-space: nowrap; }

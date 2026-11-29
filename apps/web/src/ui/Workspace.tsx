@@ -297,7 +297,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
           <div className="ws-brandrow">
             <div className="ws-brand">{brand ?? <span className="ws-brand-word">Distill</span>}</div>
             <button type="button" className="ws-close" ref={closeRef} aria-label="Close the menu" onClick={closeDrawer}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
 
@@ -314,7 +314,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               {views.map((v, i) => (
                 <button key={v.id} role="tab" type="button" id={`tab-${v.id}`} aria-selected={tab === v.id} aria-controls="panel"
                   aria-keyshortcuts={String(i + 1)} className="ws-navbtn" onClick={() => pick(v.id)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
+                  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
                   <span className="ws-two">
                     {v.label}
                     {v.id === "handrail" && waiting > 0
@@ -338,7 +338,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
         <div className="ws-main" ref={mainRef}>
           <div className="ws-mtop">
             <button type="button" className="ws-menu" ref={menuRef} aria-expanded={drawer} aria-controls={sideId} onClick={() => setDrawer(true)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
               Menu
             </button>
             <div className="ws-brand">{brand ?? <span className="ws-brand-word">Distill</span>}</div>
@@ -350,7 +350,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
             {views.map((v) => (
               <button key={v.id} type="button" className="ws-stripbtn" aria-label={v.label} aria-current={tab === v.id ? "page" : undefined}
                 title={v.sub ? `${v.label}: ${v.sub}` : v.label} onClick={() => pick(v.id)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
+                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
                 <span aria-hidden="true">{SHORT[v.id]}</span>
                 {v.id === "handrail" && waiting > 0 && <span className="ws-stripcount" aria-hidden="true">{waiting}</span>}
               </button>

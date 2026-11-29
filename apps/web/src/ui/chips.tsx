@@ -114,7 +114,7 @@ export function ModelCard({ model }: { model: LocalModel }) {
   return (
     <section className="ws-model" aria-label="AI model" data-testid="model-state" data-state={model.state}>
       <p className="ws-model-status">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18h3" /></svg>
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18h3" /></svg>
         <span role="status">{MODEL_TEXT[model.state]}{pct !== null ? ` ${pct}%` : ""}</span>
       </p>
       {model.state === "downloading" && (pct !== null
