@@ -124,12 +124,15 @@ interface Props {
   enabled: boolean;
   /** The focus view, shown when no node survives or the AI is off. */
   fallback: ReactNode;
+  /** The page as written with no AI run of its own, shown under the one notice when the layout call fails, so a failed
+   *  call never stacks a second error notice (the focus view's own run). `fallback` is shown when it is absent. */
+  asWritten?: ReactNode;
   onSource: (blockId: string) => void;
   /** Told how many sections are shown once a layout is built or found kept (the sidebar's count). */
   onSections?: (n: number) => void;
 }
 
-export function Recast({ page, enabled, fallback, onSource, onSections }: Props) {
+export function Recast({ page, enabled, fallback, asWritten, onSource, onSections }: Props) {
   const key = layoutKey(page);
   const [repair, setRepair] = useState<RepairResult | null>(() => built.get(key)?.repair ?? null);
   const [meta, setMeta] = useState<AiMeta | null>(() => built.get(key)?.meta ?? null);
@@ -192,7 +195,10 @@ export function Recast({ page, enabled, fallback, onSource, onSections }: Props)
       </section>
     );
   }
-  if (error !== null) return <>{note(<AiProblem error={error} after="Here is the focus view instead." onRetry={() => setAttempt((n) => n + 1)} />)}{fallback}</>;
+  if (error !== null) {
+    const after = asWritten !== undefined ? "Here is the page as written." : "Here is the focus view instead.";
+    return <>{note(<AiProblem error={error} after={after} onRetry={() => setAttempt((n) => n + 1)} />)}{asWritten ?? fallback}</>;
+  }
   if (!repair) return null;
   if (repair.nodes.length === 0) {
     return (

@@ -291,6 +291,11 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
     <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo}
       onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined} />
   ) : null;
+  /** The page as written (no AI run of its own), under the new layout's one notice when its AI call failed. */
+  const asWritten = page ? (
+    <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo} asWritten
+      onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined} />
+  ) : null;
   const current = views.find((v) => v.id === tab);
 
   return (
@@ -431,7 +436,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
                 </div>
               )}
               {page && tab === "recast" && (
-                <Recast key={recastRev} page={page} enabled={settings.recastEnabled} fallback={focus} onSections={setSections}
+                <Recast key={recastRev} page={page} enabled={settings.recastEnabled} fallback={focus} asWritten={asWritten} onSections={setSections}
                   onSource={(id) => {
                     if (pointable) locate({ blockId: id });
                     else { setScrollTo(id); setTab("focus"); }
