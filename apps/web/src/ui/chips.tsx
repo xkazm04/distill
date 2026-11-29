@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { InferenceSource } from "@distill/engine";
 import { isOnDeviceOnlyBuild, ON_DEVICE_ONLY_NOTE, toAiError } from "../ai";
 import { appCheckMode, isFirebaseConfigured } from "../firebase";
@@ -13,14 +13,27 @@ const SOURCE_LABEL: Record<InferenceSource, string> = {
   agent: "Made by your agent",
 };
 
-/** Where an AI result ran (device: round mark, cloud: diamond, agent: square). The reason shows on hover and on
- *  keyboard focus. */
+/**
+ * Where an AI result ran (device: round mark, cloud: diamond, agent: square). A button: the reason (why it ran
+ * there) shows on hover and keyboard focus, and pressing it (a tap on a phone, Enter or Space) pins it open or shut;
+ * Escape and leaving it close it. The label is always visible; the reason is its description.
+ */
 export function SourceChip({ meta }: { meta: AiMeta }) {
   const label = SOURCE_LABEL[meta.source];
+  const tipId = useId();
+  // undefined: follow hover and keyboard focus; true / false: the person pinned it open or shut.
+  const [open, setOpen] = useState<boolean | undefined>(undefined);
   return (
-    <span className={`chip chip-${meta.source}`} tabIndex={0} title={meta.reason} aria-label={`${label}. ${meta.reason}`} data-testid="source-chip">
-      {label}
-      <span className="chip-tip" role="tooltip">{meta.reason} ({(meta.ms / 1000).toFixed(1)} s)</span>
+    <span className="chip-wrap">
+      <button type="button" className={`chip chip-${meta.source}`} title={meta.reason} aria-label={label}
+        aria-describedby={tipId} aria-expanded={open === true} data-testid="source-chip"
+        onClick={() => setOpen((o) => !o)} onBlur={() => setOpen(undefined)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+        {label}
+      </button>
+      <span id={tipId} className="chip-tip" role="tooltip" data-testid="source-reason" data-open={open === undefined ? undefined : String(open)}>
+        {meta.reason} ({(meta.ms / 1000).toFixed(1)} s)
+      </span>
     </span>
   );
 }
@@ -35,7 +48,7 @@ export function AiProblem({ error, after, onRetry }: { error: unknown; after?: s
     <p className="notice notice-warn" role="alert" data-testid="ai-problem" data-kind={ai.kind}>
       {ai.message}{after ? ` ${after}` : ""}
       {ai.retry && onRetry && (
-        <>{" "}<button type="button" className="btn btn-small" onClick={onRetry} data-testid="ai-retry">Try again</button></>
+        <>{" "}<button type="button" className="btn btn-sm" onClick={onRetry} data-testid="ai-retry">Try again</button></>
       )}
     </p>
   );
@@ -121,7 +134,7 @@ export function ModelCard({ model }: { model: LocalModel }) {
         ? <progress className="ws-model-bar" max={100} value={pct} aria-label="Download progress" />
         : <span className="sk ws-model-wait" aria-hidden="true" />)}
       {model.state === "downloadable" && (
-        <button type="button" className="btn btn-primary btn-small" onClick={() => void model.download()}>Download the model</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => void model.download()}>Download the model</button>
       )}
       {isOnDeviceOnlyBuild() && !agentOn ? (
         <p className="ws-model-note" data-testid="device-only-build">{ON_DEVICE_ONLY_NOTE}</p>
