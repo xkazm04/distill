@@ -100,7 +100,9 @@ button { font: inherit; color: inherit; }
 /* Call, Write or Open in one slot, so Copy and Show on page line up row under row. */
 .contact .k-acts { justify-content: flex-start; }
 .contact-main { flex: 0 0 64px; display: inline-flex; }
-a.btn { text-decoration: none; }
+/* U-03: a link drawn as a button (Call, Write, Open) is the button's ink, never the browser's link blue */
+a.btn, a.btn:visited { color: var(--fg); text-decoration: none; }
+a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
 
 /* Round 1, W3. #9 Ready to send?: the form's count in the row, and its line in More. */
 .form-next { font-variant-numeric: tabular-nums; }
