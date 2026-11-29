@@ -130,8 +130,8 @@ test("more in parts: a form that asks things of the reader opens on Do; a page w
   expect(await tabs(shop.frame)).not.toContain("check");
 });
 
-test("more in parts: proper tabs - arrows, Home and End move and focus; the choice is kept per site on the device", async ({ distill }) => {
-  const { page, frame, id, url } = await open(distill, "caption-parts");
+test("more in parts: proper tabs - arrows, Home and End move and focus; More always opens on the page's best part", async ({ distill }) => {
+  const { page, frame, id } = await open(distill, "caption-parts");
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByRole("tablist")).toHaveAttribute("aria-label", "Parts of More");
   const first = await selected(frame);
@@ -153,23 +153,23 @@ test("more in parts: proper tabs - arrows, Home and End move and focus; the choi
   await expect(frame.getByTestId("cap-tab-page")).toBeFocused();
   expect(first).toBe("check");
 
-  // The person chooses Settings: kept for this site, on the device only.
+  // U-04 (owner D3): the person chooses Settings for now; nothing is kept. Every demo page shares one origin, and a
+  // remembered part made each later page open there instead of on its own best part.
   await settled(page); // the part just shown may have grown the strip
   await frame.getByTestId("cap-tab-settings").click();
   await expect(frame.getByTestId("cap-comfort-section")).toBeVisible();
-  const origin = new URL(url).origin;
-  await expect.poll(() => distill.worker.evaluate(async () => (await chrome.storage.local.get("distill:moreParts"))["distill:moreParts"])).toEqual({ [origin]: "settings" });
-  // Shut and opened again: Settings.
+  // Shut and opened again: the page's best part, Check.
   await frame.getByTestId("cap-more-btn").click();
   await frame.getByTestId("cap-more-btn").click();
-  await expect.poll(() => selected(frame)).toBe("settings");
-  // A new load of the site: Settings again, though the page would open on Check.
+  await expect.poll(() => selected(frame)).toBe("check");
+  // A new load of the site: Check again, and nothing about the choice was stored.
   await page.reload();
   expect(await startCaption(distill.worker, id)).toBe(true);
   const again = await captionFrame(page);
   await firstSight(again);
   await again.getByTestId("cap-more-btn").click();
-  await expect.poll(() => selected(again)).toBe("settings");
+  await expect.poll(() => selected(again)).toBe("check");
+  expect(await distill.worker.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).not.toContain("distill:moreParts");
 });
 
 // ---- r5-03 ----------------------------------------------------------------------------------------------------------

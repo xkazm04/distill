@@ -110,7 +110,7 @@ function Caption() {
   const moreBtn = useRef<HTMLButtonElement>(null);
   const sheetOn = phone && more && report !== null && !original;
   useReportHeight(root, sheetOn ? { share: sheet.drag ?? (sheet.size === "full" ? SHEET_FULL : SHEET_HALF), drag: sheet.drag !== null } : null, win);
-  // More closed: the next time it opens on the remembered or default part, at half the screen on a phone.
+  // More closed: the next time it opens on the page's best part (U-04: nothing remembered), at half the screen on a phone.
   useEffect(() => { if (!more) { setAsked(null); setSheet({ size: "half", drag: null }); } }, [more]);
   const openPart = useCallback((p: Part) => { setAsked(p); setMore(true); }, []);
   const closeMore = useCallback(() => { setMore(false); moreBtn.current?.focus(); }, []);
@@ -209,7 +209,7 @@ function Caption() {
     <div className="cap" ref={root} data-testid="caption" data-sheet={sheetOn ? "" : undefined}>
       <div className="cap-in">
         {more && report && (
-          <More asked={asked} setAsked={setAsked} origin={remember.origin} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
+          <More asked={asked} setAsked={setAsked} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
             preferred={defaultPart({ claims: claimCount, claimsComing: claims.phase === "finding" || claims.phase === "idle", article: report.kind === "article",
               actions: actions?.length ?? 0, actionsComing: actions === null, formOrLetter: report.kind === "form" || report.kind === "letter" || formFields >= ROW_MIN_FIELDS })}
             counts={{ check: claimCount, do: actions?.length ?? 0, removed: report.items.length - report.restored.length }}

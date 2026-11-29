@@ -3,7 +3,7 @@
 // (the hidden ones with `hidden`), and a part whose panel holds no section has none. Which part opens: parts.ts.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "./more.css";
-import { loadChoice, nextTab, pickPart, PART_LABEL, PARTS, saveChoice, type Part } from "./parts";
+import { nextTab, pickPart, PART_LABEL, PARTS, type Part } from "./parts";
 
 // ---- the phone sheet (r5-08) -----------------------------------------------------------------------------------------
 
@@ -102,13 +102,11 @@ function SheetBar(props: { sheet: Sheet; setSheet: (s: Sheet) => void; close: ()
 
 export interface MoreProps {
   parts: Record<Part, ReactNode>;
-  /** The part asked for (a chip, a tab), or null: open on the remembered or the default part. */
+  /** The part asked for (a chip, a tab), or null: open on the default part. */
   asked: Part | null;
   setAsked: (p: Part) => void;
   /** The part with the most to say on this page (parts.ts defaultPart). */
   preferred: Part;
-  /** The page's origin, for the per-site choice; null where Distill keeps nothing. */
-  origin: string | null;
   counts?: Partial<Record<Part, number>>;
   phone: boolean;
   sheet: Sheet;
@@ -124,15 +122,7 @@ export function More(props: MoreProps) {
   const tabs = useRef<Partial<Record<Part, HTMLButtonElement | null>>>({});
   const [measured, setFilled] = useState<Part[] | null>(null);
   const filled = measured ?? ["removed"];
-  const [remembered, setRemembered] = useState<Part | null | undefined>(props.origin ? undefined : null);
-  const { origin, asked, setAsked, preferred } = props;
-
-  useEffect(() => {
-    if (!origin) { setRemembered(null); return; }
-    let live = true;
-    void loadChoice(origin).then((p) => { if (live) setRemembered(p); });
-    return () => { live = false; };
-  }, [origin]);
+  const { asked, setAsked, preferred } = props;
 
   // Which panels hold a section: now, and whenever a section comes or goes (an AI answer arriving).
   useLayoutEffect(() => {
@@ -148,13 +138,12 @@ export function More(props: MoreProps) {
 
   // Until the person (or a chip) asks for a part, the part follows what the page holds: a part that fills in a moment
   // later (the product facts, read after Clean) is shown once it has something, if it is the one with the most to say.
-  const active = asked && filled.includes(asked) ? asked : pickPart(filled, preferred, remembered);
+  const active = asked && filled.includes(asked) ? asked : pickPart(filled, preferred);
 
   const choose = useCallback((p: Part, focus = false) => {
     setAsked(p);
-    if (origin) void saveChoice(origin, p);
     if (focus) tabs.current[p]?.focus();
-  }, [origin, setAsked]);
+  }, [setAsked]);
 
   const onKey = (e: React.KeyboardEvent) => {
     const to = nextTab(filled, active, e.key);

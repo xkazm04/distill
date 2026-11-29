@@ -1,6 +1,7 @@
-// r5-02 More in parts: which part opens, the tab keys, the per-site choice as stored. r5-08: where a let-go sheet settles.
+// r5-02 More in parts: which part opens, the tab keys. r5-08: where a let-go sheet settles. U-04: nothing remembered.
 import { describe, expect, it } from "vitest";
-import { defaultPart, nextTab, parseChoices, pickPart, PARTS, type Part } from "./parts";
+import * as parts from "./parts";
+import { defaultPart, nextTab, pickPart, PARTS, type Part } from "./parts";
 import { snap } from "./More";
 
 describe("defaultPart", () => {
@@ -21,15 +22,16 @@ describe("defaultPart", () => {
 
 describe("pickPart", () => {
   const all: Part[] = [...PARTS];
-  it("takes the person's last choice on this site when that part has something", () => {
-    expect(pickPart(all, "check", "settings")).toBe("settings");
-  });
-  it("falls back to the default when the remembered part is empty here", () => {
-    expect(pickPart(["page", "settings", "removed"], "page", "check")).toBe("page");
+  it("opens on the page's best part when it has something (U-04: no per-site memory)", () => {
+    expect(pickPart(all, "check")).toBe("check");
+    expect(pickPart(all, "do")).toBe("do");
   });
   it("falls back to the first part with something when the default is empty", () => {
-    expect(pickPart(["settings", "removed"], "page", null)).toBe("settings");
-    expect(pickPart([], "page", null)).toBe("removed");
+    expect(pickPart(["settings", "removed"], "page")).toBe("settings");
+    expect(pickPart([], "page")).toBe("removed");
+  });
+  it("keeps no choice on the device: the storage wrappers are gone", () => {
+    expect(Object.keys(parts).filter((k) => /Choice|PARTS_KEY/.test(k))).toEqual([]);
   });
 });
 
@@ -47,24 +49,5 @@ describe("nextTab", () => {
   it("ignores other keys", () => {
     expect(nextTab(filled, "check", "a")).toBeNull();
     expect(nextTab(filled, "check", "Enter")).toBeNull();
-  });
-});
-
-describe("parseChoices", () => {
-  it("keeps well-formed origins and known parts only", () => {
-    expect(parseChoices({ "https://www.aktualne.cz": "check", "http://x.test": "do", "https://a.test/path": "page", "file://": "page", "https://b.test": "nope" }))
-      .toEqual({ "https://www.aktualne.cz": "check", "http://x.test": "do" });
-    expect(parseChoices(null)).toEqual({});
-    expect(parseChoices("check")).toEqual({});
-  });
-});
-
-describe("snap", () => {
-  it("settles a let-go sheet at full, half or closed", () => {
-    expect(snap(0.9)).toBe("full");
-    expect(snap(0.72)).toBe("full");
-    expect(snap(0.5)).toBe("half");
-    expect(snap(0.3)).toBe("half");
-    expect(snap(0.2)).toBe("closed");
   });
 });

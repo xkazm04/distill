@@ -791,9 +791,9 @@ Every part is rendered and the hidden ones carry `hidden`; a part whose panel ho
 a MutationObserver, so a part appears when its AI answer does). More opens on the part with the most to say: Check on
 an article while claims are being looked for or were found, Do on a form or letter (or a page with a form of 4 fields
 or more) that asks things of the reader, otherwise This page; if that part has nothing, the first part that has. Until
-a part is asked for it follows what the page holds. The person's tab choice is kept per site on the device
-(`chrome.storage.local`, `distill:moreParts`, keyed by origin like `caption/sites.ts`; a chip does not count as a
-choice). Proper ARIA tabs: `role=tablist/tab/tabpanel`, roving `tabindex`, arrows wrap, Home and End. While More is
+a part is asked for it follows what the page holds. No tab choice is remembered (U-04, owner 2026-11-29: a per-site
+choice made every page of one origin open on the last tab instead of its best part; `distill:moreParts` is no longer
+read or written). Proper ARIA tabs: `role=tablist/tab/tabpanel`, roving `tabindex`, arrows wrap, Home and End. While More is
 open its body keeps the height of the tallest part shown so far, so the tab row does not move under the pointer. Every
 section kept its data-testid; the e2e helpers `showPart(frame, testid)` and `openMoreAt(frame, testid)` open the part
 that holds a section, and the specs that look inside More call them.
@@ -984,7 +984,7 @@ and the new `page-tables-desktop`. The switch's new edge and knob are not in any
 | `packages/engine/src/clutter.ts` | `findClutter`, `clutterSummary`, `CLUTTER_LABELS` (pure DOM reading, unit-tested) |
 | `apps/extension/src/caption/page.ts` | The page side: mount, spacer, Clean, restore, Original, resize, close |
 | `apps/extension/src/caption/frame/main.tsx`, `caption.css`, `caption.html` | The strip |
-| `apps/extension/src/caption/frame/More.tsx`, `parts.ts`, `Removed.tsx`, `more.css` | r5-02 More in parts behind ARIA tabs (the per-site choice in `distill:moreParts`), r5-08 the phone sheet |
+| `apps/extension/src/caption/frame/More.tsx`, `parts.ts`, `Removed.tsx`, `more.css` | r5-02 More in parts behind ARIA tabs (always opens on the best part, U-04), r5-08 the phone sheet |
 | `apps/extension/src/caption/frame/FirstLine.tsx`, `lineParts.ts` | r5-03 the first line: the sentence, the chips, the measured fold into `+n` |
 | `apps/extension/src/caption/frame/kit.tsx`, `kit.css` | r5-04/r5-09 the strip's kit: sections, facts, rows, icons, switch, and waiting / empty / failed (API at the top of kit.tsx) |
 | `apps/extension/src/messages.ts` | `distill:caption:*`, `CleanReport` |
