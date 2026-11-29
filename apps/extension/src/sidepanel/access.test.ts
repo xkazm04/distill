@@ -94,6 +94,16 @@ describe("the states the panel shows", () => {
     expect(onGranted).toHaveBeenCalledTimes(1);
   });
 
+  it("access needed: the one-page step leads, numbered, and every site is a secondary button after it (U-68)", async () => {
+    await act(async () => root.render(createElement(AccessNeeded, { origin: "https://office.example/*", onGranted: () => undefined })));
+    const steps = el.querySelector('[data-testid="access-steps"]')!;
+    expect(steps.localName).toBe("ol");
+    expect(steps.textContent).toContain("click the Distill icon");
+    const all = button("Allow on all sites")!;
+    expect(steps.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(all.className).not.toContain("btn-primary");
+  });
+
   it("access needed: a no from Chrome is said calmly, and nothing is read", async () => {
     request.mockResolvedValue(false);
     const onGranted = vi.fn();
