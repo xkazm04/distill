@@ -140,6 +140,16 @@ export function More(props: MoreProps) {
   // later (the product facts, read after Clean) is shown once it has something, if it is the one with the most to say.
   const active = asked && filled.includes(asked) ? asked : pickPart(filled, preferred);
 
+  // U-09: focus goes into More when it opens, on the part's tab (arrows from there; Tab into the part), so a keyboard
+  // user does not cross the host page to reach what they just opened. Once, when the tabs are known; Esc or More's
+  // button gives it back to More (main.tsx).
+  const focusedOnce = useRef(false);
+  useEffect(() => {
+    if (focusedOnce.current || !measured) return;
+    focusedOnce.current = true;
+    tabs.current[active]?.focus({ preventScroll: true });
+  }, [measured, active]);
+
   const choose = useCallback((p: Part, focus = false) => {
     setAsked(p);
     if (focus) tabs.current[p]?.focus();

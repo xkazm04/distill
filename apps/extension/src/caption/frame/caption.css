@@ -9,7 +9,9 @@ button { font: inherit; color: inherit; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .cap { background: var(--card); border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
-.cap-in { max-width: 992px; margin: 0 auto; padding: 0 16px; }
+.cap-in { max-width: 992px; margin: 0 auto; padding: 0 16px; display: flex; flex-direction: column; }
+/* U-09: More comes after the row in the DOM (Tab goes from the row into it) and is drawn above it */
+.cap-in > .more { order: -1; }
 
 /* first sight: one slim row */
 .row { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 5px 0; }

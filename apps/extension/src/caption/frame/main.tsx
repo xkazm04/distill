@@ -208,6 +208,38 @@ function Caption() {
   return (
     <div className="cap" ref={root} data-testid="caption" data-sheet={sheetOn ? "" : undefined}>
       <div className="cap-in">
+        {original ? (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <span className="status" role="status">Showing the original page</span>
+            <span className="sp" />
+            <button type="button" className="btn primary" onClick={() => void toggleOriginal()} data-testid="cap-back">Back to Distill</button>
+          </div>
+        ) : touring ? (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <TourRow tours={tours} />
+            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
+          </div>
+        ) : (
+          <div className="row" data-testid="cap-row">
+            <img className="mark" src="icons/icon-32.png" alt="Distill" />
+            <span className="status vh" role="status" data-testid="cap-status" title={status}>{status}</span>
+            <FirstLine sentence={lineSentence(lineIn)} chips={lineChips(lineIn)} full={status} open={openPart} wrap={!!problem && !report} />
+            {report && (() => {
+              const chip = chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks);
+              return <span className="chip" data-src={chip.src} title={chip.title} data-testid="cap-chip" {...chip.data}>{chip.text}</span>;
+            })()}
+            <span className="sp" />
+            {!phone && rowControls}
+            <button type="button" className="btn quiet more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
+              onClick={() => setMore((m) => !m)} data-testid="cap-more-btn">More <span className="car" aria-hidden="true">{more ? "▾" : "▴"}</span></button>
+            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
+            {problem && !report && <button type="button" className="btn quiet" onClick={close}>Close</button>}
+          </div>
+        )}
+        {/* U-09: More after the row in the DOM (drawn above it by `order`), so Tab from the row goes on into More
+            instead of leaving the strip for the page. */}
         {more && report && (
           <More asked={asked} setAsked={setAsked} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
             preferred={defaultPart({ claims: claimCount, claimsComing: claims.phase === "finding" || claims.phase === "idle", article: report.kind === "article",
@@ -248,36 +280,6 @@ function Caption() {
                   download={() => { setModel("downloading"); void downloadLocalModel(() => undefined).finally(() => void localModelState().then(setModel)); }} />
               </>,
             }} />
-        )}
-        {original ? (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <span className="status" role="status">Showing the original page</span>
-            <span className="sp" />
-            <button type="button" className="btn primary" onClick={() => void toggleOriginal()} data-testid="cap-back">Back to Distill</button>
-          </div>
-        ) : touring ? (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <TourRow tours={tours} />
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
-          </div>
-        ) : (
-          <div className="row" data-testid="cap-row">
-            <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <span className="status vh" role="status" data-testid="cap-status" title={status}>{status}</span>
-            <FirstLine sentence={lineSentence(lineIn)} chips={lineChips(lineIn)} full={status} open={openPart} wrap={!!problem && !report} />
-            {report && (() => {
-              const chip = chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks);
-              return <span className="chip" data-src={chip.src} tabIndex={0} title={chip.title} data-testid="cap-chip" {...chip.data}>{chip.text}</span>;
-            })()}
-            <span className="sp" />
-            {!phone && rowControls}
-            <button type="button" className="btn quiet more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
-              onClick={() => setMore((m) => !m)} data-testid="cap-more-btn">More <span className="car" aria-hidden="true">{more ? "▾" : "▴"}</span></button>
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
-            {problem && !report && <button type="button" className="btn quiet" onClick={close}>Close</button>}
-          </div>
         )}
       </div>
     </div>
