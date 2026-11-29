@@ -30,7 +30,7 @@ import { AskSection } from "./Ask";
 import { BylineSection, useByline, withByline } from "./Byline";
 import { ActionsSection, useActions, withActions } from "./Actions";
 import { TermsSection, useTerms } from "./Terms";
-import { DarkSection, useDark } from "./Dark";
+import { DarkSection, stripDark, useDark, useDarkPageOn } from "./Dark";
 import { ConsentSection } from "./Consent";
 import { ProductSection } from "./Product";
 import { VideoRow, VideoSection } from "./Video";
@@ -42,14 +42,20 @@ import { DistillLinks, RemovedSection } from "./Removed";
 import { FirstLine } from "./FirstLine";
 import { chips as lineChips, sentence as lineSentence } from "./lineParts";
 
-function useTheme() {
+/** The strip's look: the brand binding, dark or light by `stripDark` (U-27: the system's scheme AND the page's lightness),
+ *  and `data-scheme` on the root for the strip-only roles (kit.css: the dark strip's near-neutral ground). */
+function useTheme(pageDark: boolean | undefined, darkPageOn: boolean) {
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
-    const bind = () => applyBinding(document.documentElement, mq.matches ? BRAND_DARK : BRAND_LIGHT);
+    const bind = () => {
+      const dark = stripDark(mq.matches, pageDark, darkPageOn);
+      applyBinding(document.documentElement, dark ? BRAND_DARK : BRAND_LIGHT);
+      document.documentElement.dataset.scheme = dark ? "dark" : "light";
+    };
     bind();
     mq.addEventListener("change", bind);
     return () => mq.removeEventListener("change", bind);
-  }, []);
+  }, [pageDark, darkPageOn]);
 }
 
 /** Tells the page side how tall the strip is, so it sizes the frame and keeps the page's last lines clear of it. */
@@ -95,7 +101,6 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
 }
 
 function Caption() {
-  useTheme();
   const root = useRef<HTMLDivElement>(null);
   const phone = usePhone();
   const [sheet, setSheet] = useState<Sheet>({ size: "half", drag: null });
@@ -138,6 +143,9 @@ function Caption() {
   const remember = useRemember(report, setReport, translate);
   // Dark page (r3-06) turns on by itself in dark mode once chosen, More open or not.
   useDark(report);
+  // U-27: the strip follows the page's lightness (Dark page counts while it shows; the original page has its own colours).
+  const darkPageOn = useDarkPageOn();
+  useTheme(report?.pageDark, darkPageOn && !original);
   // r3-07: prices and dates in your terms go in once Clean answered, More open or not.
   useTerms(report);
   // Round 3: who wrote this and when (r3-05), what this page asks of you (r3-09); both parts of the status line.

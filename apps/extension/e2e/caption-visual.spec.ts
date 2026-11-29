@@ -26,11 +26,19 @@ async function fakeModel(worker: Worker) {
   await worker.evaluate(async () => { await chrome.storage.session.set({ "distill:e2e:fakeAi": {} }); });
 }
 
+/** Dark page chosen (on by itself in dark mode) or not, as the strip keeps it (Dark.tsx DARK_KEY). */
+async function darkPage(worker: Worker, on: boolean) {
+  await worker.evaluate(async (auto) => { await chrome.storage.local.set({ "distill:dark": { auto } }); }, on);
+}
+
 /** Opens a demo page at `size` and `scheme` with the clock fixed and reduced motion, and starts the caption on it. */
 async function open(distill: Distill, name: string, size: { width: number; height: number },
   scheme: "light" | "dark", model: boolean): Promise<{ page: Page; frame: Frame }> {
   await distill.context.clock.setFixedTime(NOW);
   if (model) await fakeModel(distill.worker);
+  // U-27 (EF-28): the strip follows the page's lightness, so on the light demo page a dark strip shows only with Dark
+  // page on. The dark pictures turn it on (chosen once: on by itself in dark mode), so they still guard the dark strip.
+  await darkPage(distill.worker, scheme === "dark");
   const tab = await distill.openTab(name);
   const page = tab.page;
   await page.setViewportSize(size);
@@ -38,6 +46,7 @@ async function open(distill: Distill, name: string, size: { width: number; heigh
   expect(await startCaption(distill.worker, tab.id)).toBe(true);
   const frame = await captionFrame(page);
   await firstSight(frame);
+  await expect(frame.locator("html")).toHaveAttribute("data-scheme", scheme, { timeout: 10_000 });
   return { page, frame };
 }
 
