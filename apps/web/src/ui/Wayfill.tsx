@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LocalModelState, AccountRow, AccountStatus, FieldError, FieldStructure, FormErrors, FormGuide, FormStructure, FormValues, GuideQuote, UserSettingsDoc, Wizard, WizardOption, WizardStep } from "@distill/engine";
 import { AI_WORDS, aiAvailable, aiWords, run, toAiError } from "../ai";
 import { isFirebaseConfigured } from "../firebase";
@@ -15,7 +15,7 @@ import { SourceChip, type AiMeta } from "./chips";
 import { WizardSkeleton } from "./loading";
 import { formProblemOf, type FormProblem, type PageHost } from "./host";
 import type { LocalModel } from "./useLocalModel";
-import { FieldMeaning, MyFormWords, useFormWords } from "./wayfillWords";
+import { MeaningAsk, MeaningBody, MyFormWords, useFormWords, useMeanings } from "./wayfillWords";
 
 const CHECK_SCHEMA = { type: "object", properties: { ok: { type: "boolean" }, message: { type: "string" } }, required: ["ok", "message"] };
 
@@ -32,6 +32,27 @@ export function basicFormat(f: FieldStructure): string | undefined {
   const digits = /^(?:\\d|\[0-9\])\{(\d+)(?:,(\d+))?\}$/.exec(f.pattern ?? "");
   if (digits) return digits[2] ? `${digits[1]} to ${digits[2]} digits` : `${digits[1]} digits`;
   return KIND_FORMAT[f.kind];
+}
+
+/** Format words that tell the person nothing ("Text", "Number"): the model or a form sometimes fills them in anyway. */
+const GENERIC_FORMATS = new Set(["text", "string", "any", "free text", "freetext", "number", "value", "answer", "none", "n/a", "-"]);
+
+/** The step's expected format when it says something: not a generic word, and not the example again. Display only (the
+ *  door, parseWizard, keeps the model's words as they are). */
+export function usefulFormat(st: Pick<WizardStep, "expectedFormat" | "example">): string | undefined {
+  const f = st.expectedFormat?.trim();
+  if (!f || GENERIC_FORMATS.has(f.toLowerCase().replace(/\.$/, ""))) return undefined;
+  if (st.example && f.toLowerCase() === st.example.trim().toLowerCase()) return undefined;
+  return f;
+}
+
+/** Format and example as one muted caption: "DD.MM.YYYY, e.g. 01.02.1990", "e.g. 123456/7890", or the format alone. */
+export function formatCaption(st: Pick<WizardStep, "expectedFormat" | "example">): string | undefined {
+  const f = usefulFormat(st);
+  const ex = st.example?.trim();
+  if (f && ex) return `${f}, e.g. ${ex}`;
+  if (ex) return `e.g. ${ex}`;
+  return f;
 }
 
 /** A form's own label made fit for a step title: what comes before a required mark ("*") or a trailing colon. The rest
@@ -393,6 +414,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
   const suggesting = useRef(new Set<string>());
   /** "My form words": labels and their explanations this person saved (hidden without Firestore and a signed-in uid). */
   const formWords = useFormWords();
+  /** "What does this mean?" per field label: asked from the label row, explained under the step's fields. */
+  const meanings = useMeanings(structure, settings.readerLang, formWords);
   /** fieldId -> the answer carried over from the previous page of this form (noted on screen until it is changed). */
   const [carried, setCarried] = useState<FormValues>({});
   /** fieldId -> the answer proposed from the saved papers (noted on screen until it is changed). */
@@ -739,6 +762,15 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
   const missing = stepFields.filter((f) => f.required && f.kind !== "file" && !(values[f.fieldId] ?? "").trim());
 
   const go = (n: number) => { setProblem(null); setScriptProblems({}); setRestored(false); setIdx(n); };
+  /** The stepper is one tab stop (the current step); arrow keys, Home and End move between the steps, Enter opens one. */
+  const onStepperKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const all = [...(e.currentTarget.closest("ol")?.querySelectorAll<HTMLButtonElement>("button.wf-stepbtn") ?? [])];
+    const at = all.indexOf(e.currentTarget);
+    const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : -2;
+    if (to === -2) return;
+    e.preventDefault();
+    all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
+  };
 
   /** Writes the step's answers into the original form, and moves on only when every answer was written. Only answers
    *  that differ from what the page holds now are written (sameAnswer, the write path's own rule), so a field the
@@ -948,10 +980,14 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
 
   return (
     <section aria-labelledby="wf-h" className="wayfill">
-      <div className="ws-toolbar">
-        <h2 id="wf-h" className="ws-tool-label">{structure.title || "Form guide"}</h2>
+      <div className="ws-toolbar wf-toolbar">
+        {/* The form's name in the reader's language first (a guide carries it), the form's own title muted after it. */}
+        <h2 id="wf-h" className="ws-tool-label wf-title" title={fromGuide ? `${fromGuide.guide.formName.en} (${structure.title})` : structure.title || undefined}>
+          {fromGuide ? (
+            <>{fromGuide.guide.formName.en}{structure.title && <span className="wf-title-orig" lang={formLang}> {structure.title}</span>}</>
+          ) : <span lang={structure.title ? formLang : undefined}>{structure.title || "Fill a form"}</span>}
+        </h2>
         <span className="ws-grow" />
-        <span className="muted" data-testid="wf-answered">{answered} of {steps.length} answered</span>
         {filled.length > 0 && saveButton(false)}
         {chip}
       </div>
@@ -967,9 +1003,9 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         // themselves only when they warn: a draft, or a form that changed since the guide was written.
         <details className={`notice wf-guide wf-guide-${guideKind(fromGuide.guide)}`} data-testid="guide-source" data-kind={guideKind(fromGuide.guide)}
           open={guideKind(fromGuide.guide) === "draft" || fromGuide.changed > 0}>
+          {/* The guide's name is the toolbar's title, so the line starts with who checked it (or draft / example). */}
           <summary className="wf-guide-line">
-            <strong>{fromGuide.guide.formName.en}</strong>
-            <span aria-hidden="true"> · </span><span data-testid="guide-line">{guideLine(fromGuide.guide)}</span>
+            <span data-testid="guide-line">{guideLine(fromGuide.guide)}</span>
             {source.link && (
               <><span aria-hidden="true"> · </span><a href={fromGuide.guide.instructionsUrl} target="_blank" rel="noopener noreferrer">Official instructions</a></>
             )}
@@ -1033,7 +1069,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
             const flagged = st.fieldIds.some((id) => errors.fields[id]);
             return (
               <li key={st.stepId}>
-                <button type="button" className={`wf-stepbtn ${state}${flagged ? " flagged" : ""}`} aria-current={i === idx ? "step" : undefined} onClick={() => go(i)}>
+                <button type="button" className={`wf-stepbtn ${state}${flagged ? " flagged" : ""}`} aria-current={i === idx ? "step" : undefined} onClick={() => go(i)}
+                  tabIndex={i === Math.min(idx, steps.length - 1) ? 0 : -1} onKeyDown={onStepperKey}>
                   <span className="wf-dot" aria-hidden="true">{done && i !== idx ? "" : i + 1}</span>
                   <span className="wf-q">
                     {st.question}
@@ -1049,20 +1086,123 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         </ol>
 
         <div className="wf-main">
-          {!finished && step && (
-            <>
-              <div className="wf-bar">
-                <p className="progress-label" id="wf-progress-l">Step {idx + 1} of {steps.length}</p>
-                <progress aria-labelledby="wf-progress-l" max={steps.length} value={idx + 1} />
-              </div>
+          {!finished && step && (() => {
+            const caption = formatCaption(step);
+            const single = stepFields.length === 1;
+            const needId = `wf-need-${step.stepId}`;
+            return (
               <div className="card wf-card" data-testid="wf-step">
-                <p className="wf-kick" aria-hidden="true">Step {idx + 1} of {steps.length}</p>
+                {/* Narrow (no stepper): one bar says where the person is and how much is answered. */}
+                <div className="wf-bar">
+                  <p className="progress-label" id="wf-progress-l">
+                    Step {idx + 1} of {steps.length} <span className="wf-bar-sep" aria-hidden="true">·</span>{" "}
+                    <span className="wf-bar-answered" data-testid="wf-answered">{answered} answered</span>
+                  </p>
+                  <progress aria-labelledby="wf-progress-l" max={steps.length} value={idx + 1} />
+                </div>
                 <h3>{step.question}</h3>
                 {stepNotFromGuide && fromGuide && (
                   <p className="wf-notguide" data-testid="not-from-guide">
                     {notFromGuideText(fromGuide.guide)} {fromGuide.rest && <PathChip origin={fromGuide.rest} />}
                   </p>
                 )}
+                <div className={single ? "wf-fields" : "wf-fields cols"}>
+                  {stepFields.map((f) => (
+                    <div key={f.fieldId} className={f.kind === "textarea" || f.kind === "radio" || f.kind === "checkbox" ? "field wide" : "field"}>
+                      {/* The question above is the English; the form's own label is a caption under it, marked with the
+                          form's language. A step of several fields names each by its label. */}
+                      <div className="wf-labelrow">
+                        <label htmlFor={`wf-${f.fieldId}`} className={single ? "wf-label wf-label-quiet" : "wf-label"}>
+                          {/* A step titled with the label itself (no AI) does not print it twice. */}
+                          {single && cleanLabel(f.label).title === step.question.trim()
+                            ? <span className="visually-hidden" lang={formLang}>{f.label}</span>
+                            : <><span className="wf-on">On the form:</span> <span lang={formLang}>{f.label}</span></>}
+                          {f.required && <span className="req"> (required)</span>}
+                        </label>
+                        {aiAvailable() && <MeaningAsk field={f} m={meanings} />}
+                      </div>
+                      <div className="wf-control">
+                        <FieldInput f={f} value={values[f.fieldId] ?? ""} onChange={(v) => {
+                          pending.current.add(f.fieldId);
+                          setValues((x) => ({ ...x, [f.fieldId]: v }));
+                          if (scriptProblems[f.fieldId]) setScriptProblems((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; });
+                        }} format={usefulFormat(step)} labels={optionLabels(step, f.fieldId)} formLang={formLang}
+                          problemId={scriptProblems[f.fieldId] ? `wf-${f.fieldId}-script` : undefined} />
+                        {carried[f.fieldId] !== undefined && carried[f.fieldId] === values[f.fieldId] && (
+                          <small className="muted" data-testid="carried-over">Carried over from the previous page. Check it, then press Next.</small>
+                        )}
+                        {papered[f.fieldId] !== undefined && papered[f.fieldId] === values[f.fieldId] && (
+                          <small className="muted" data-testid="from-papers">From your saved papers on this device. Check it, then press Next.</small>
+                        )}
+                        {onForm[f.fieldId] !== undefined && onForm[f.fieldId] === values[f.fieldId] && (
+                          <small className="muted" data-testid="on-form">Already on the form. Check it, then press Next.</small>
+                        )}
+                        {scriptProblems[f.fieldId] && (
+                          <p className="notice notice-warn wf-script" role="alert" id={`wf-${f.fieldId}-script`} data-testid="script-problem">{scriptProblems[f.fieldId]}</p>
+                        )}
+                        {(() => {
+                          // "Put into <form language>": free text only, on a form in another language, never automatic.
+                          const text = (values[f.fieldId] ?? "").trim();
+                          if (!trPair || !formLang || !engine.canOfferTranslation(f, structure.lang, readerLang, step.expectedFormat)) return null;
+                          const t = tr[f.fieldId];
+                          const current = t && t.text === text ? t : undefined;
+                          const trNote = translatorNote(trState, structure.lang);
+                          const lang = languageName(structure.lang);
+                          if (!current && (!text || (already[f.fieldId]?.text === text && already[f.fieldId]?.same === true))) return null;
+                          return (
+                            <div className="wf-translate" data-testid="translate">
+                              {!current && trState !== "unavailable" && (
+                                <button type="button" className="btn btn-sm" onClick={() => void putInto(f)} data-testid="translate-offer">Put into {lang}</button>
+                              )}
+                              {!current && trNote && <small className="muted" data-testid="translate-note">{trNote}</small>}
+                              {current?.status === "busy" && (
+                                <small role="status" className="muted">
+                                  Putting it into {lang} on this device{current.progress !== undefined && current.progress < 1 ? ` (downloading the language pack, ${Math.round(current.progress * 100)}%)` : ""}...
+                                </small>
+                              )}
+                              {current?.status === "failed" && <small role="status" className="muted" data-testid="translate-failed">{current.reason}</small>}
+                              {current?.status === "done" && (
+                                <div role="status" data-testid="translate-result">
+                                  <p><strong>In {lang}:</strong> <span lang={formLang} data-testid="translate-text">{current.translated}</span> <SourceChip meta={current.meta} /></p>
+                                  <p><strong>This says:</strong> <span data-testid="translate-back">{current.back}</span></p>
+                                  <p className="muted">A machine translation. For an important answer, check it with someone who reads {lang}.</p>
+                                  <div className="nav">
+                                    <button type="button" className="btn btn-sm btn-primary" onClick={() => chooseTranslation(f, current.translated)} data-testid="translate-use">Use the {lang} words</button>
+                                    <button type="button" className="btn btn-sm" onClick={() => setTr((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; })} data-testid="translate-keep">Keep my words</button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                        {(f.kind === "select" || f.kind === "radio" || isTickGroup(f)) && !!f.options?.length && !Object.keys(optionLabels(step, f.fieldId)).length && structure.lang !== readerLang && (
+                          <small className="muted" data-testid="options-as-written">The choices are as the form writes them, in its own language.</small>
+                        )}
+                        {errors.fields[f.fieldId] && (
+                          <PageError text={errors.fields[f.fieldId]!.text} lang={errLang(errors.fields[f.fieldId]!)} fieldId={f.fieldId}
+                            explained={explained[errorKey(readerLang, f.fieldId, errors.fields[f.fieldId]!.text)]} note={note} testId="field-error" />
+                        )}
+                        {f.kind !== "file" && f.kind !== "checkbox" && (localReady || growing[f.fieldId] !== undefined || !!aid[f.fieldId]) && (
+                          <div className="field-tools">
+                            {localReady && (
+                              <>
+                                {hasProfile && <button type="button" className="btn btn-sm" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
+                                {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-sm" onClick={() => void check(f)}>Check this answer</button>}
+                              </>
+                            )}
+                            {growing[f.fieldId] !== undefined
+                              ? <span className="muted" aria-busy="true" data-testid="suggest-growing">Suggesting: {growing[f.fieldId]}</span>
+                              : aid[f.fieldId] && <span role="status">{aid[f.fieldId]?.text} <SourceChip meta={aid[f.fieldId]!.meta} /></span>}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {/* What a label means: under the step's fields, the full width, so paired inputs stay side by side. */}
+                  {aiAvailable() && stepFields.map((f) => <MeaningBody key={`m-${f.fieldId}`} field={f} m={meanings} formLang={formLang} />)}
+                </div>
+                {/* Question, field, then the help: how to write it, what it means, and what the instructions say. */}
+                {caption && <p className="wf-fmt" data-testid="wf-format">{caption}</p>}
                 {step.explanation && <p className="wf-expl">{step.explanation}</p>}
                 {quote && fromGuide && (
                   <figure className="wf-official" data-testid="guide-quote">
@@ -1071,97 +1211,6 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     {quote.url && <a href={quote.url} target="_blank" rel="noopener noreferrer">Where this is written</a>}
                   </figure>
                 )}
-                {(step.expectedFormat || step.example) && (
-                  <p className="wf-fmt">
-                    {step.expectedFormat && <span className="format"><strong>Format</strong> {step.expectedFormat}</span>}
-                    {step.example && <span className="example"><strong>Example</strong> {step.example}</span>}
-                  </p>
-                )}
-
-                <div className={stepFields.length > 1 ? "wf-fields cols" : "wf-fields"}>
-                  {stepFields.map((f) => (
-                    <div key={f.fieldId} className={f.kind === "textarea" || f.kind === "radio" || f.kind === "checkbox" ? "field wide" : "field"}>
-                      <label htmlFor={`wf-${f.fieldId}`}>
-                        {f.label}{f.required && <span className="req"> (required)</span>}
-                        <span className="wf-orig"> label on the form</span>
-                      </label>
-                      {aiAvailable() && <FieldMeaning key={`${structure.fingerprint}\u0000${f.fieldId}\u0000${readerLang}`} structure={structure} field={f} readerLang={readerLang} words={formWords} />}
-                      {carried[f.fieldId] !== undefined && carried[f.fieldId] === values[f.fieldId] && (
-                        <small className="muted" data-testid="carried-over">Carried over from the previous page. Check it, then press Next.</small>
-                      )}
-                      {papered[f.fieldId] !== undefined && papered[f.fieldId] === values[f.fieldId] && (
-                        <small className="muted" data-testid="from-papers">From your saved papers on this device. Check it, then press Next.</small>
-                      )}
-                      {onForm[f.fieldId] !== undefined && onForm[f.fieldId] === values[f.fieldId] && (
-                        <small className="muted" data-testid="on-form">Already on the form. Check it, then press Next.</small>
-                      )}
-                      <FieldInput f={f} value={values[f.fieldId] ?? ""} onChange={(v) => {
-                        pending.current.add(f.fieldId);
-                        setValues((x) => ({ ...x, [f.fieldId]: v }));
-                        if (scriptProblems[f.fieldId]) setScriptProblems((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; });
-                      }} format={step.expectedFormat} labels={optionLabels(step, f.fieldId)} formLang={formLang}
-                        problemId={scriptProblems[f.fieldId] ? `wf-${f.fieldId}-script` : undefined} />
-                      {scriptProblems[f.fieldId] && (
-                        <p className="notice notice-warn wf-script" role="alert" id={`wf-${f.fieldId}-script`} data-testid="script-problem">{scriptProblems[f.fieldId]}</p>
-                      )}
-                      {(() => {
-                        // "Put into <form language>": free text only, on a form in another language, never automatic.
-                        const text = (values[f.fieldId] ?? "").trim();
-                        if (!trPair || !formLang || !engine.canOfferTranslation(f, structure.lang, readerLang, step.expectedFormat)) return null;
-                        const t = tr[f.fieldId];
-                        const current = t && t.text === text ? t : undefined;
-                        const trNote = translatorNote(trState, structure.lang);
-                        const lang = languageName(structure.lang);
-                        if (!current && (!text || (already[f.fieldId]?.text === text && already[f.fieldId]?.same === true))) return null;
-                        return (
-                          <div className="wf-translate" data-testid="translate">
-                            {!current && trState !== "unavailable" && (
-                              <button type="button" className="btn btn-sm" onClick={() => void putInto(f)} data-testid="translate-offer">Put into {lang}</button>
-                            )}
-                            {!current && trNote && <small className="muted" data-testid="translate-note">{trNote}</small>}
-                            {current?.status === "busy" && (
-                              <small role="status" className="muted">
-                                Putting it into {lang} on this device{current.progress !== undefined && current.progress < 1 ? ` (downloading the language pack, ${Math.round(current.progress * 100)}%)` : ""}...
-                              </small>
-                            )}
-                            {current?.status === "failed" && <small role="status" className="muted" data-testid="translate-failed">{current.reason}</small>}
-                            {current?.status === "done" && (
-                              <div role="status" data-testid="translate-result">
-                                <p><strong>In {lang}:</strong> <span lang={formLang} data-testid="translate-text">{current.translated}</span> <SourceChip meta={current.meta} /></p>
-                                <p><strong>This says:</strong> <span data-testid="translate-back">{current.back}</span></p>
-                                <p className="muted">A machine translation. For an important answer, check it with someone who reads {lang}.</p>
-                                <div className="nav">
-                                  <button type="button" className="btn btn-sm btn-primary" onClick={() => chooseTranslation(f, current.translated)} data-testid="translate-use">Use the {lang} words</button>
-                                  <button type="button" className="btn btn-sm" onClick={() => setTr((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; })} data-testid="translate-keep">Keep my words</button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                      {(f.kind === "select" || f.kind === "radio" || isTickGroup(f)) && !!f.options?.length && !Object.keys(optionLabels(step, f.fieldId)).length && structure.lang !== readerLang && (
-                        <small className="muted" data-testid="options-as-written">The choices are as the form writes them, in its own language.</small>
-                      )}
-                      {errors.fields[f.fieldId] && (
-                        <PageError text={errors.fields[f.fieldId]!.text} lang={errLang(errors.fields[f.fieldId]!)} fieldId={f.fieldId}
-                          explained={explained[errorKey(readerLang, f.fieldId, errors.fields[f.fieldId]!.text)]} note={note} testId="field-error" />
-                      )}
-                      {f.kind !== "file" && f.kind !== "checkbox" && (localReady || growing[f.fieldId] !== undefined || !!aid[f.fieldId]) && (
-                        <div className="field-tools">
-                          {localReady && (
-                            <>
-                              {hasProfile && <button type="button" className="btn btn-sm" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
-                              {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-sm" onClick={() => void check(f)}>Check this answer</button>}
-                            </>
-                          )}
-                          {growing[f.fieldId] !== undefined
-                            ? <span className="muted" aria-busy="true" data-testid="suggest-growing">Suggesting: {growing[f.fieldId]}</span>
-                            : aid[f.fieldId] && <span role="status">{aid[f.fieldId]?.text} <SourceChip meta={aid[f.fieldId]!.meta} /></span>}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
                 {/* Why suggestions and checks cannot run: said once per step, below its fields (never under each one). */}
                 {!localReady && stepFields.some((f) => f.kind !== "file" && f.kind !== "checkbox") && (
                   <p className="muted wf-model-note" data-testid="suggest-note">
@@ -1181,102 +1230,184 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     </div>
                   </div>
                 )}
-                {missing.length > 0 && <p className="muted wf-need">Fill in the required answer to continue, or skip this step.</p>}
+                {/* Why Next waits: told to assistive technology with Next itself, and on hover; the disabled button says the rest. */}
+                {missing.length > 0 && <p className="visually-hidden" id={needId}>Fill in the required answer to continue, or skip this step.</p>}
 
-                <label className="remember">
-                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                  Remember my answers on this device only, to suggest them next time
-                </label>
+                {/* The choice is kept for the whole guide: offered on the first step (and again at the finish). */}
+                {(idx === 0 || remember) && (
+                  <label className="remember">
+                    <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                    Remember my answers on this device only, to suggest them next time
+                  </label>
+                )}
 
-                <div className="nav">
+                <div className="nav wf-foot-nav">
                   <button type="button" className="btn" disabled={idx === 0} onClick={() => go(idx - 1)}>Back</button>
                   <span className="ws-grow" />
                   <button type="button" className="btn btn-quiet" onClick={() => void commit(true)}>Skip</button>
-                  <button type="button" className="btn btn-primary" disabled={missing.length > 0} onClick={() => void commit(false)}>
+                  <button type="button" className="btn btn-primary" disabled={missing.length > 0} onClick={() => void commit(false)}
+                    aria-describedby={missing.length > 0 ? needId : undefined} title={missing.length > 0 ? "Answer the required field, or skip this step" : undefined}>
                     {idx === steps.length - 1 ? "Finish" : "Next"}
                   </button>
                 </div>
               </div>
-            </>
-          )}
+            );
+          })()}
 
           {finished && (
-            <div className="card wf-card" data-testid="wf-done">
-              <h3>All steps done</h3>
-              <p className="wf-account-head">
-                <span className="chip chip-basic" data-testid="account-chip" title="Distill read the form again and compared it with your answers. No AI ran.">No AI used</span>
-              </p>
-              {finish?.status === "reading" && <p role="status" className="muted">Reading the form again to check every answer...</p>}
-              {finish?.status === "failed" && (
-                <p className="notice notice-warn" role="status" data-testid="account-failed">
-                  The check could not finish: Distill could not read the form again. Look over every answer on the form itself.
-                </p>
-              )}
-              {finish?.status === "done" && (() => {
-                const ok = finish.rows.filter((r) => r.status === "ok" && hasAnswer(fields.get(r.fieldId) as FieldStructure, finish.held[r.fieldId])).length;
-                const unsure = finish.rows.filter((r) => r.status === "unconfirmed").length;
-                return (
-                  <>
-                    <p data-testid="account-count">
-                      {ok} {ok === 1 ? "field is" : "fields are"} filled in on {saveCopy ? "a copy of the form" : "the original form"}, read back from it just now.
-                      {unsure > 0 && ` Distill could not confirm ${unsure} more: check ${unsure === 1 ? "it" : "them"} on the form itself.`}
-                      {saveCopy ? " Look it over, then save the copy. The file you opened stays as it was." : " Look it over before you send it."}
-                    </p>
-                    <ul className="wf-account" data-testid="wf-account">
-                      {finish.rows.map((r) => {
-                        const f = fields.get(r.fieldId) as FieldStructure;
-                        const at = r.stepId ? steps.findIndex((st) => st.stepId === r.stepId) : -1;
-                        const st = at >= 0 ? steps[at] : undefined;
-                        const shownNow = shownAnswer([r.fieldId], fields, finish.held, st?.options);
-                        return (
-                          <li key={r.fieldId} className={`wf-account-row wf-account-${r.status}`} data-testid="account-row" data-field={r.fieldId} data-status={r.status}>
-                            <span className="wf-account-q">
-                              {st ? st.question : f.label} {st && <span className="wf-orig" lang={formLang}>{f.label}</span>}
-                            </span>
-                            <span className="wf-account-v">{shownNow || <span className="muted">(empty)</span>}</span>
-                            <span className="wf-account-s">{ACCOUNT_WORDS[r.status]}</span>
-                            {at >= 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={() => go(at)} data-testid="account-go">Go to this step</button>}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                );
-              })()}
-              {askedOnce && finish?.status === "done" && finishAsk(finish.rows) && (
-                <div className="notice notice-warn" role="alert" data-testid="account-ask">
-                  <p>{finishAsk(finish.rows)}</p>
-                  <div className="nav">
-                    <button type="button" className="btn btn-sm" onClick={() => { const what = askedOnce; setAskedOnce(null); if (what === "save") void saveCopy?.(); else showOriginal(); }}>Continue anyway</button>
-                  </div>
-                </div>
-              )}
-              <div className="nav">
-                <button type="button" className="btn" onClick={() => go(Math.max(steps.length - 1, 0))}>Back</button>
-                <button type="button" className={saveCopy ? "btn" : "btn btn-primary"} onClick={askFirst("show", showOriginal)}>Show original form</button>
-                {saveButton(true, askFirst("save", () => void saveCopy?.()))}
-              </div>
-            </div>
+            <FinishCard finish={finish} steps={steps} fields={fields} formLang={formLang} saveCopy={!!saveCopy}
+              go={go} showOriginal={askFirst("show", showOriginal)} saveButton={saveButton(true, askFirst("save", () => void saveCopy?.()))}
+              ask={askedOnce && finish?.status === "done" ? finishAsk(finish.rows) : null}
+              onContinue={() => { const what = askedOnce; setAskedOnce(null); if (what === "save") void saveCopy?.(); else showOriginal(); }}
+              remember={<label className="remember">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                Remember my answers on this device only, to suggest them next time
+              </label>} />
           )}
 
-          {guideStore && (
-            <p className="muted wf-saved" data-testid="wf-kept">
-              {forgotten
-                ? "Your answers to this form were forgotten on this device. What is already filled in on the page stays there."
-                : "Your answers to this form are kept on this device until you close the tab, so a reload does not lose them."}
-              {!forgotten && <>{" "}<button type="button" className="btn btn-quiet" onClick={() => void forget()}>Forget my answers</button></>}
-            </p>
+          {/* What stays on this device, and the ways to forget it: one line, opened on demand. */}
+          {(guideStore || savedCount > 0 || formWords.ready) && (
+            <details className="wf-foot" data-testid="wf-foot">
+              <summary>Your answers stay on this device</summary>
+              {guideStore && (
+                <p className="muted wf-saved" data-testid="wf-kept">
+                  {forgotten
+                    ? "Your answers to this form were forgotten on this device. What is already filled in on the page stays there."
+                    : "Your answers to this form are kept on this device until you close the tab, so a reload does not lose them."}
+                  {!forgotten && <>{" "}<button type="button" className="btn btn-quiet btn-sm" onClick={() => void forget()}>Forget my answers</button></>}
+                </p>
+              )}
+              {savedCount > 0 && (
+                <p className="muted wf-saved" data-testid="wf-saved-answers">
+                  {savedCount} saved {savedCount === 1 ? "answer is" : "answers are"} on this device only.{" "}
+                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => { clearProfile(); clearPapers(); setProfile({}); setPaperCount(0); }}>Delete them</button>
+                </p>
+              )}
+              <MyFormWords words={formWords} />
+            </details>
           )}
-          {savedCount > 0 && (
-            <p className="muted wf-saved" data-testid="wf-saved-answers">
-              {savedCount} saved {savedCount === 1 ? "answer is" : "answers are"} on this device only.{" "}
-              <button type="button" className="btn btn-quiet" onClick={() => { clearProfile(); clearPapers(); setProfile({}); setPaperCount(0); }}>Delete them</button>
-            </p>
-          )}
-          <MyFormWords words={formWords} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** A field's status needs the person before the form goes: a required answer is empty, the form shows an error for it,
+ *  or it changed on the form since they answered. */
+const NEEDS_YOU = new Set<AccountStatus>(["required-empty", "page-error", "changed"]);
+
+/**
+ * The finish, as a verdict: "Ready to send" or "N answers still needed" (re-read from the form, no AI), the counts as
+ * three chips, the rows that need the person first (one button per step), and the rest folded under "See all".
+ */
+function FinishCard({ finish, steps, fields, formLang, saveCopy, go, showOriginal, saveButton, ask, onContinue, remember }: {
+  finish: Finish | null; steps: WizardStep[]; fields: Map<string, FieldStructure>; formLang?: string; saveCopy: boolean;
+  go: (n: number) => void; showOriginal: () => void; saveButton: ReactNode; ask: string | null; onContinue: () => void; remember: ReactNode;
+}) {
+  const done = finish?.status === "done" ? finish : null;
+  const rows = done?.rows ?? [];
+  const isFilled = (r: AccountRow) => !!done && r.status === "ok" && hasAnswer(fields.get(r.fieldId) as FieldStructure, done.held[r.fieldId]);
+  const needed = rows.filter((r) => NEEDS_YOU.has(r.status)).length;
+  const unsure = rows.filter((r) => r.status === "unconfirmed").length;
+  const filledN = rows.filter(isFilled).length;
+  const emptyN = rows.length - filledN - needed - unsure;
+  const heading = !done ? "Checking your answers" : needed ? `${needed} ${needed === 1 ? "answer" : "answers"} still needed` : saveCopy ? "Ready to save" : "Ready to send";
+
+  // Rows grouped by their step (the question once), in the form's order; a row with no step is a group of its own.
+  const groups: { key: string; at: number; rows: AccountRow[] }[] = [];
+  for (const r of rows) {
+    const at = r.stepId ? steps.findIndex((st) => st.stepId === r.stepId) : -1;
+    const key = at >= 0 ? `s${at}` : `f${r.fieldId}`;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.rows.push(r); else groups.push({ key, at, rows: [r] });
+  }
+  const problem = (g: { rows: AccountRow[] }) => g.rows.some((r) => NEEDS_YOU.has(r.status) || r.status === "unconfirmed");
+  const problems = groups.filter(problem);
+  const fine = groups.filter((g) => !problem(g));
+  const fineRows = fine.reduce((n, g) => n + g.rows.length, 0);
+
+  const group = (g: { key: string; at: number; rows: AccountRow[] }, i: number, isProblem: boolean) => {
+    const st = g.at >= 0 ? steps[g.at] : undefined;
+    const first = fields.get(g.rows[0]!.fieldId) as FieldStructure;
+    const empty = g.rows.some((r) => r.status === "required-empty");
+    return (
+      <li key={g.key} className={isProblem ? "wf-group wf-group-problem" : "wf-group"} data-testid="account-group">
+        <div className="wf-group-head">
+          <span className="wf-account-q">{st ? st.question : <span lang={formLang}>{first.label}</span>}</span>
+          {g.at >= 0 && (
+            <button type="button" className={isProblem ? (i === 0 ? "btn btn-primary btn-sm" : "btn btn-sm") : "btn btn-quiet btn-sm"} onClick={() => go(g.at)} data-testid="account-go">
+              {isProblem ? (empty ? "Answer it" : "Check it") : "Edit"}
+            </button>
+          )}
+        </div>
+        <ul className="wf-group-rows">
+          {g.rows.map((r) => {
+            const f = fields.get(r.fieldId) as FieldStructure;
+            const shownNow = done ? shownAnswer([r.fieldId], fields, done.held, st?.options) : "";
+            return (
+              <li key={r.fieldId} className={`wf-account-row wf-account-${r.status}`} data-testid="account-row" data-field={r.fieldId} data-status={r.status}>
+                {st && <span className="wf-orig wf-account-f" lang={formLang}>{f.label}</span>}
+                <span className="wf-account-v">{shownNow || <span className="muted">(empty)</span>}</span>
+                {r.status !== "ok" && <span className="wf-account-s">{ACCOUNT_WORDS[r.status]}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </li>
+    );
+  };
+
+  return (
+    <div className="card wf-card" data-testid="wf-done" data-verdict={!done ? undefined : needed ? "needed" : "ready"}>
+      <h3 className={needed ? "wf-verdict wf-verdict-warn" : "wf-verdict"}>{heading}</h3>
+      <p className="wf-account-head">
+        {done && (
+          <>
+            <span className="chip" data-testid="count-filled">{filledN} filled</span>
+            <span className="chip" data-testid="count-empty">{emptyN} left empty</span>
+            <span className={needed ? "chip chip-needed" : "chip"} data-testid="count-needed">{needed} needed</span>
+            {unsure > 0 && <span className="chip" data-testid="count-unsure">{unsure} not confirmed</span>}
+          </>
+        )}
+        <span className="chip chip-basic" data-testid="account-chip" title="Distill read the form again and compared it with your answers. No AI ran.">No AI used</span>
+      </p>
+      {finish?.status === "reading" && <p role="status" className="muted">Reading the form again to check every answer...</p>}
+      {finish?.status === "failed" && (
+        <p className="notice notice-warn" role="status" data-testid="account-failed">
+          The check could not finish: Distill could not read the form again. Look over every answer on the form itself.
+        </p>
+      )}
+      {done && (
+        <>
+          <p className="muted wf-account-count" data-testid="account-count">
+            {filledN} {filledN === 1 ? "field is" : "fields are"} filled in on {saveCopy ? "a copy of the form" : "the original form"}, read back from it just now.
+            {unsure > 0 && ` Distill could not confirm ${unsure} more: check ${unsure === 1 ? "it" : "them"} on the form itself.`}
+            {saveCopy ? " Look it over, then save the copy. The file you opened stays as it was." : " Look it over before you send it."}
+          </p>
+          {problems.length > 0 && <ul className="wf-account wf-account-problems" data-testid="wf-account-problems">{problems.map((g, i) => group(g, i, true))}</ul>}
+          {fine.length > 0 && (
+            <details className="wf-account-all" data-testid="wf-account-all">
+              <summary>{problems.length ? `See the other ${fineRows} ${fineRows === 1 ? "answer" : "answers"}` : `See all ${fineRows} ${fineRows === 1 ? "answer" : "answers"}`}</summary>
+              <ul className="wf-account" data-testid="wf-account">{fine.map((g, i) => group(g, i, false))}</ul>
+            </details>
+          )}
+        </>
+      )}
+      {ask && (
+        <div className="notice notice-warn" role="alert" data-testid="account-ask">
+          <p>{ask}</p>
+          <div className="nav">
+            <button type="button" className="btn btn-sm" onClick={onContinue}>Continue anyway</button>
+          </div>
+        </div>
+      )}
+      {remember}
+      <div className="nav">
+        <button type="button" className="btn" onClick={() => go(Math.max(steps.length - 1, 0))}>Back</button>
+        <button type="button" className={saveCopy || needed ? "btn" : "btn btn-primary"} onClick={showOriginal}>Show original form</button>
+        {saveButton}
+      </div>
+    </div>
   );
 }
 

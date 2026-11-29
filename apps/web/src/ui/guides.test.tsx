@@ -140,9 +140,11 @@ describe("a reviewed guide from the library", () => {
     expect(quote.querySelector("blockquote")?.textContent).toBe("Uveďte jméno a příjmení podle cestovního dokladu.");
     expect(q("guide-changed")).toBeNull();
     expect(q("not-from-guide")).toBeNull();
-    // One line names the guide, who checked it and when, and links the official instructions; the rest waits closed.
+    // The toolbar names the guide in the reader's language (the form's own title muted after it); one line says who
+    // checked it and when, and links the official instructions; the rest waits closed.
+    expect(q("guide-chip")?.closest(".ws-toolbar")?.querySelector("h2")?.textContent).toBe("Report of a change Oznámení");
     const line = q("guide-source")!.querySelector("summary")!;
-    expect(line.textContent).toBe("Report of a change · checked by Jana Testová on 2026-11-20 · Official instructions");
+    expect(line.textContent).toBe("checked by Jana Testová on 2026-11-20 · Official instructions");
     expect(line.querySelector("a")?.getAttribute("href")).toBe("https://ipc.gov.cz/navod");
     expect((q("guide-source") as HTMLDetailsElement).open).toBe(false);
   });

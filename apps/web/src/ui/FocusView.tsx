@@ -60,6 +60,8 @@ interface Props {
   /** The page as written, with no AI run and no reading-level choice: the new layout's fallback after its AI call
    *  failed, under that view's one notice. */
   asWritten?: boolean;
+  /** Present when the page has a form: Read offers the step-by-step guide at its top instead of a list of fields. */
+  onFill?: () => void;
 }
 
 const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: string }[] = [
@@ -68,7 +70,7 @@ const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: str
   { value: "original", label: "As written", hint: "The page text with no changes" },
 ];
 
-export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false }: Props) {
+export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false, onFill }: Props) {
   const [simple, setSimple] = useState<Simplified>({});
   const [meta, setMeta] = useState<AiMeta | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,11 +142,10 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
   } : {};
 
   const levelLabel = useId();
-  const hint = LEVELS.find((l) => l.value === level)?.hint;
 
   return (
     <section aria-labelledby="focus-h" className="ws-read">
-      <h2 id="focus-h" className="visually-hidden">Focus view</h2>
+      <h2 id="focus-h" className="visually-hidden">Read</h2>
       <div className="ws-toolbar">
         {asWritten ? <span className="ws-tool-label">The page as written</span> : (
           <>
@@ -158,7 +159,6 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
                 </label>
               ))}
             </div>
-            <span className="muted ws-hint">{hint}</span>
           </>
         )}
         <span className="ws-grow" />
@@ -167,6 +167,12 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
         {!asWritten && level !== "original" && !canAi && <span role="status" className="muted">AI is off, so this is the page text as written.</span>}
       </div>
       <div className="ws-content">
+        {onFill && !asWritten && (
+          <p className="ws-cta" data-testid="read-form-cta">
+            <span>This page has a form.</span>
+            <button type="button" className="btn btn-sm btn-primary" onClick={onFill}>Fill it in step by step</button>
+          </p>
+        )}
         {error !== null && <AiProblem error={error} after="Showing the page as written." onRetry={() => setAttempt((n) => n + 1)} />}
         {alreadyPlain && (
           <p className="notice" role="status" data-testid="simplify-already-plain">This page is already easy to read, so nothing was changed.</p>

@@ -155,7 +155,7 @@ test("caption find: the side panel's guide marks the same fields required as the
   if (await strip.isVisible()) await strip.getByRole("button", { name: /^Fill a form/ }).click();
   else await panel.getByRole("tab", { name: /^Fill a form/ }).click();
   const step = panel.getByTestId("wf-step");
-  await expect(panel.getByTestId("wf-answered")).toHaveText("0 of 7 answered");
+  await expect(panel.getByTestId("wf-answered")).toHaveText("0 answered");
 
   // The first step: required by its star alone, so Next waits for an answer.
   await expect(step.locator(".field label").first()).toContainText("Jméno a příjmení (required)");
@@ -166,7 +166,7 @@ test("caption find: the side panel's guide marks the same fields required as the
   // Every step, skipped through: the fields the panel marks required are the six the page marks its own way.
   const marked: string[] = [];
   for (let i = 0; i < 7; i++) {
-    for (const t of await step.locator(".field label").allTextContents()) marked.push(`${t.replace(/\s*label on the form$/, "")}`);
+    for (const t of await step.locator(".field label.wf-label").allTextContents()) marked.push(t.replace(/^On the form: /, ""));
     await step.getByRole("button", { name: "Skip" }).click();
   }
   expect(marked.filter((t) => t.endsWith("(required)")).map((t) => t.replace(/ \(required\)$/, ""))).toEqual([

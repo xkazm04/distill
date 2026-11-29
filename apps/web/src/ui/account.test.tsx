@@ -28,7 +28,7 @@ vi.mock("../firebase", async (importOriginal) => ({
 }));
 
 const { Workspace } = await import("./Workspace");
-const { ModelCard, APP_CHECK_WORDS } = await import("./chips");
+const { ModelCard, ModelRow, WhereResults, APP_CHECK_WORDS } = await import("./chips");
 const { forgetLayouts } = await import("./Recast");
 const { LINK_WORDS } = await import("../firebase");
 
@@ -152,5 +152,38 @@ describe("the model card's App Check line", () => {
       debug: "Verified with App Check (debug token)",
       off: "App Check off",
     });
+  });
+});
+
+describe("the sidebar's model row and \"Where results are made\"", () => {
+  it("the App Check line sits in the folded legend, and a developer's debug token is not shown there", async () => {
+    for (const mode of ["recaptcha", "off", "debug"] as const) {
+      fb.appCheck = mode;
+      await act(async () => { root!.render(<WhereResults key={mode} />); });
+      await settle();
+      expect((q("where-results") as HTMLDetailsElement).open, mode).toBe(false);
+      if (mode === "debug") expect(q("app-check")).toBeNull();
+      else expect(q("app-check")?.textContent).toBe(APP_CHECK_WORDS[mode]);
+    }
+  });
+
+  it("one status row per model state, with a small secondary Download only when it can be downloaded", async () => {
+    const words: Record<string, string> = {
+      available: "On-device AI: ready", downloadable: "On-device AI: not downloaded", unavailable: "On-device AI: none on this device",
+    };
+    for (const state of ["available", "downloadable", "unavailable"] as const) {
+      const download = vi.fn(async () => undefined);
+      await act(async () => { root!.render(<ModelRow model={{ state, progress: null, download, refresh: async () => undefined }} />); });
+      expect(q("model-state")?.dataset.state).toBe(state);
+      expect(q("model-state")?.querySelector('[role="status"]')?.textContent).toBe(words[state]);
+      const dl = q("model-download");
+      if (state !== "downloadable") { expect(dl).toBeNull(); continue; }
+      expect(dl?.className).toBe("btn btn-sm ws-modelrow-dl");
+      await act(async () => { dl!.click(); });
+      expect(download).toHaveBeenCalledOnce();
+    }
+    await act(async () => { root!.render(<ModelRow model={{ state: "downloading", progress: 0.42, download: async () => undefined, refresh: async () => undefined }} />); });
+    expect(q("model-state")?.querySelector('[role="status"]')?.textContent).toBe("On-device AI: downloading 42%");
+    expect(el.querySelector("progress")?.getAttribute("value")).toBe("42");
   });
 });
