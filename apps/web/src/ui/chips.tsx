@@ -152,6 +152,69 @@ export function ModelCard({ model }: { model: LocalModel }) {
   );
 }
 
+const MODEL_ROW: Record<string, string> = {
+  checking: "checking",
+  unavailable: "none on this device",
+  downloadable: "not downloaded",
+  downloading: "downloading",
+  available: "ready",
+};
+
+/**
+ * The sidebar's one status row for the local model: a dot and "On-device AI: ready | not downloaded | downloading 42% |
+ * none on this device", with a small Download when it can be downloaded and the progress under it while it downloads.
+ * Always visible (where it ran, and the local model state, while it matters); on the folded rail only the dot shows,
+ * with the same words as its label.
+ */
+export function ModelRow({ model }: { model: LocalModel }) {
+  const pct = model.state === "downloading" && model.progress !== null ? Math.round(model.progress * 100) : null;
+  const words = `On-device AI: ${MODEL_ROW[model.state] ?? model.state}${pct !== null ? ` ${pct}%` : ""}`;
+  return (
+    <div className="ws-modelrow" data-testid="model-state" data-state={model.state} title={words}>
+      <p className="ws-modelrow-line">
+        <i className="ws-dot" data-state={model.state} aria-hidden="true" />
+        <span role="status" className="ws-modelrow-text">{words}</span>
+        {model.state === "downloadable" && (
+          <button type="button" className="btn btn-sm ws-modelrow-dl" onClick={() => void model.download()} data-testid="model-download">Download</button>
+        )}
+      </p>
+      {model.state === "downloading" && (pct !== null
+        ? <progress className="ws-model-bar" max={100} value={pct} aria-label="Download progress" />
+        : <span className="sk ws-model-wait" aria-hidden="true" />)}
+    </div>
+  );
+}
+
+/**
+ * "Where results are made", folded away: the source marks (each result's chip already carries its shape and colour),
+ * whether cloud requests are verified (App Check; not shown for a developer's debug token), and who does the AI work
+ * while the helper program is connected. Keeps the page roles, so the device, cloud and agent inks keep their contrast
+ * on the sidebar's ground.
+ */
+export function WhereResults() {
+  const agentOn = useAgentActive();
+  const appCheck = useAppCheckMode();
+  return (
+    <details className="ws-where" data-testid="where-results">
+      <summary>Where results are made</summary>
+      <div className="ws-where-body">
+        {isOnDeviceOnlyBuild() && !agentOn ? (
+          <p className="ws-model-note" data-testid="device-only-build">{ON_DEVICE_ONLY_NOTE}</p>
+        ) : (
+          <ul className="ws-legend" aria-label="Where results are made">
+            <li className="ws-legend-device"><i aria-hidden="true" />On this device</li>
+            {!isOnDeviceOnlyBuild() && <li className="ws-legend-cloud"><i aria-hidden="true" />In the cloud</li>}
+            {agentOn && <li className="ws-legend-agent"><i aria-hidden="true" />Made by your agent</li>}
+            <li>Each result shows where it ran.</li>
+            {!isOnDeviceOnlyBuild() && appCheck && appCheck !== "debug" && <li data-testid="app-check" data-mode={appCheck}>{APP_CHECK_WORDS[appCheck]}</li>}
+          </ul>
+        )}
+        <ProviderChoice />
+      </div>
+    </details>
+  );
+}
+
 let toldDeveloper = false;
 
 /** No AI in this copy. The person reads what that means for them; how to set it up is for developers (console, README). */
@@ -164,7 +227,7 @@ export function ConfigNotice() {
   }
   return (
     <p className="notice" role="status" data-testid="not-configured">
-      AI features are off in this copy of Distill. You can still read the page and fill in the form yourself.
+      AI features are off in this copy of Distill.<span className="ws-config-more"> You can still read the page and fill in the form yourself.</span>
     </p>
   );
 }

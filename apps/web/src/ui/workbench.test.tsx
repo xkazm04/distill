@@ -11,7 +11,7 @@ import type { GuideState, GuideStore } from "./guideStore";
 const runMock = vi.hoisted(() => vi.fn());
 vi.mock("../ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("../ai")>()), run: runMock }));
 
-const { Workspace, BESIDE_MIN_WIDTH } = await import("./Workspace");
+const { Workspace, BESIDE_MIN_WIDTH, COMPACT_MAX_WIDTH, RAIL_WIDTH } = await import("./Workspace");
 const { forgetLayouts } = await import("./Recast");
 const { ORIGINAL_KEY, SPLIT_KEY } = await import("./prefs");
 
@@ -120,6 +120,74 @@ describe("view keys", () => {
   });
 });
 
+describe("the keyboard and landmarks", () => {
+  it("the views are one tab stop; arrow keys, Home and End move to a view and open it", async () => {
+    await mount(new FakeHost());
+    const tabs = [...el.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    await key(tabs[0]!, "ArrowDown");
+    expect(selected()).toBe("tab-wayfill");
+    expect(document.activeElement?.id).toBe("tab-wayfill");
+    expect([...el.querySelectorAll<HTMLElement>('[role="tab"]')].map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+    await key(document.activeElement!, "End");
+    expect(selected()).toBe("tab-recast");
+    await key(document.activeElement!, "ArrowDown"); // wraps
+    expect(selected()).toBe("tab-focus");
+  });
+
+  it("has one main landmark and a skip link that moves focus to the view", async () => {
+    await mount(new FakeHost());
+    expect(el.querySelectorAll("main")).toHaveLength(1);
+    const skip = el.querySelector<HTMLAnchorElement>("a.ws-skip")!;
+    expect(el.querySelector(".workspace")?.firstElementChild).toBe(skip);
+    const before = location.hash;
+    await act(async () => { skip.click(); });
+    expect(document.activeElement?.id).toBe("panel");
+    expect(location.hash).toBe(before); // the hash is the app's router: the skip link never changes it
+  });
+});
+
+describe("the quiet sidebar and header", () => {
+  it("the model is one status row with a small secondary Download; where results are made and settings are folded away", async () => {
+    await mount(new FakeHost());
+    const row = q("model-state")!;
+    expect(row.querySelector('[role="status"]')?.textContent).toMatch(/^On-device AI: /);
+    const dl = q("model-download");
+    if (dl) expect(dl.classList.contains("btn-primary")).toBe(false);
+    const where = q("where-results") as HTMLDetailsElement;
+    expect(where.open).toBe(false);
+    expect(where.querySelector("summary")?.textContent).toBe("Where results are made");
+    expect(where.querySelector(".ws-legend")).not.toBeNull();
+    const settings = q("settings") as HTMLDetailsElement;
+    expect(settings.open).toBe(false);
+    expect(settings.querySelector("summary")?.textContent).toBe("Settings · English");
+    expect(settings.querySelector("select")).not.toBeNull();
+    expect(el.querySelectorAll(".ws-side kbd")).toHaveLength(0);
+  });
+
+  it("view sub-lines only say something (a result, or why there is nothing): no block counts", async () => {
+    await mount(new FakeHost());
+    expect(el.querySelector("#tab-focus")?.textContent).toBe("Read");
+    expect(el.querySelector(".ws-head")?.textContent).not.toMatch(/blocks/);
+  });
+
+  it("the header names the page's language when it is not the reader's", async () => {
+    await mount(new FakeHost());
+    expect(q("page-lang")?.textContent).toBe("Czech");
+  });
+});
+
+describe("Read on a page with a form", () => {
+  it("offers the step-by-step guide at the top, and it opens Fill a form", async () => {
+    await mount(new FakeHost());
+    const cta = q("read-form-cta")!;
+    expect(cta.textContent).toBe("This page has a form.Fill it in step by step");
+    await act(async () => { cta.querySelector("button")!.click(); });
+    await settle();
+    expect(selected()).toBe("tab-wayfill");
+  });
+});
+
 describe("reader languages", () => {
   it("offers English and Ukrainian, the two reader languages of the Czechia corridor", async () => {
     await mount(new FakeHost());
@@ -137,11 +205,60 @@ describe("the Original control", () => {
     await act(async () => root!.unmount());
     root = createRoot(el);
 
-    width = BESIDE_MIN_WIDTH - 1;
+    // The wide form, but the main area beside the rail is too narrow for both: Off and Only.
+    width = BESIDE_MIN_WIDTH + RAIL_WIDTH - 1;
     await mount(new PaneHost());
     expect(radio("beside")).toBeNull();
     expect(radio("hide")?.checked).toBe(true);
     expect(radio("full")).not.toBeNull();
+  });
+
+  it("names the choices Off / Beside / Only under \"Original page\"", async () => {
+    await mount(new PaneHost());
+    const control = q("original-control")!;
+    expect(control.textContent).toBe("Original pageOffBesideOnly");
+  });
+
+  it("opens beside by default on every view when there is room (D5), and the sidebar folds to its rail", async () => {
+    for (const tab of ["focus", "wayfill", "recast"] as const) {
+      await mount(new PaneHost(), tab);
+      expect(radio("beside")?.checked, tab).toBe(true);
+      expect(q("original-pane")?.hidden, tab).toBe(false);
+      expect(el.querySelector(".workspace")?.hasAttribute("data-rail"), tab).toBe(true);
+      await act(async () => root!.unmount());
+      root = createRoot(el);
+    }
+    // Off unfolds the sidebar again.
+    await mount(new PaneHost());
+    await choose("hide");
+    expect(el.querySelector(".workspace")?.hasAttribute("data-rail")).toBe(false);
+  });
+
+  it("at 1280 (the main area beside the rail is 880 or more) the original fits beside", async () => {
+    width = 1280;
+    await mount(new PaneHost());
+    expect(radio("beside")?.checked).toBe(true);
+  });
+
+  it("compact: Original is one button in the top bar that shows the original and brings Distill back", async () => {
+    width = COMPACT_MAX_WIDTH;
+    const host = new PaneHost();
+    await mount(host);
+    expect(radio("hide")).toBeNull();
+    const toggle = q("original-control")!;
+    expect(toggle.tagName).toBe("BUTTON");
+    expect(toggle.closest(".ws-mtop")).not.toBeNull();
+    expect(toggle.getAttribute("aria-label")).toBe("Show the original page");
+    expect(q("original-pane")?.hidden).toBe(true);
+    await act(async () => { toggle.click(); });
+    await settle();
+    expect(q("original-pane")?.hidden).toBe(false);
+    expect((el.querySelector("#panel") as HTMLElement).hidden).toBe(true);
+    expect(q("original-control")?.getAttribute("aria-label")).toBe("Back to Distill");
+    await act(async () => { q("original-control")!.click(); });
+    await settle();
+    expect(q("original-pane")?.hidden).toBe(true);
+    expect(host.showOriginal).toHaveBeenLastCalledWith(false);
   });
 
   it("is not there on a host without a pane (the extension): the tab beside the panel is the original", async () => {
@@ -164,7 +281,8 @@ describe("the Original control", () => {
     expect(localStorage.getItem(ORIGINAL_KEY)).toBe("hide");
   });
 
-  it("Full and Hide behave as the old switch did", async () => {
+  it("Only and Off behave as the old switch did", async () => {
+    localStorage.setItem(ORIGINAL_KEY, "hide");
     const host = new PaneHost();
     await mount(host);
     expect((el.querySelector("#panel") as HTMLElement).hidden).toBe(false);

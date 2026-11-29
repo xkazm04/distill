@@ -28,6 +28,7 @@ async function pick(panel: Page, name: RegExp) {
 /** The person opens the menu and chooses who does the AI work. */
 async function chooseMyAgent(panel: Page) {
   await panel.getByRole("button", { name: "Menu" }).click();
+  await panel.getByTestId("where-results").locator("summary").click(); // "Where results are made", folded away
   await expect(panel.getByTestId("ai-provider")).toContainText("Who does the AI work");
   await panel.getByTestId("ai-provider-agent").check();
   await panel.keyboard.press("Escape");

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import type { PageModel, UserSettingsDoc } from "@distill/engine";
 import { accountState, isFirebaseConfigured, LINK_WORDS, linkGoogle, linkSwitchedAccount, onRemoteConfigChange, type AccountState } from "../firebase";
 import { DEFAULT_SETTINGS, loadLocalSettings, loadRemoteSettings, saveSettings } from "./data";
-import { ConfigNotice, ModelCard } from "./chips";
+import { ConfigNotice, ModelRow, WhereResults } from "./chips";
+import { languageName } from "../translator";
 import { FocusView } from "./FocusView";
 import { HandrailPanel, useHandrail } from "./HandrailPanel";
 import { AgentWaiting } from "./AgentWaiting";
@@ -20,8 +21,14 @@ export type Tab = "focus" | "wayfill" | "recast" | "handrail";
 /** Where the original page is: hidden, beside Distill (web, wide screens), or in place of Distill. */
 export type OriginalMode = "hide" | "beside" | "full";
 
-/** The main area must be at least this wide (px) for the original to sit beside Distill. */
-export const BESIDE_MIN_WIDTH = 1100;
+/** The main area must be at least this wide (px) for the original to sit beside Distill. While the original is beside,
+ *  the sidebar folds to an icon rail (RAIL_WIDTH), so a 1280px laptop has room for both. */
+export const BESIDE_MIN_WIDTH = 880;
+/** The sidebar folded to its icon rail (3.5rem), while the original is beside Distill. */
+export const RAIL_WIDTH = 56;
+/** At most this wide (px), the workbench is compact: a top bar, a strip of views, the sidebar in a drawer. The same
+ *  number as the container query in styles.css (56.2rem). */
+export const COMPACT_MAX_WIDTH = 899;
 
 const LANGS: [string, string][] = [
   ["en", "English"], ["cs", "Czech"], ["de", "German"], ["es", "Spanish"], ["fr", "French"], ["pl", "Polish"],
@@ -58,7 +65,7 @@ interface Props {
   brand?: ReactNode;
   /** The shell's list of pages (links), under "Pages" in the sidebar. */
   pages?: ReactNode;
-  /** The shell's own settings (the web app's light and dark choice), at the foot of the sidebar. */
+  /** The shell's own settings (the web app's light and dark choice), inside the sidebar's Settings. */
   footer?: ReactNode;
   /** Where "Home" in the header leads. No Home link without it (the extension has no home page). */
   homeHref?: string;
@@ -114,19 +121,24 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const keepWayfill = tab === "wayfill" || wayfillHost === host;
 
   // ---- the original page: hidden, beside, or full ------------------------------------------------------------------
-  const mainRef = useRef<HTMLDivElement>(null);
+  const wsRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const mainWidth = useWidth(mainRef);
-  const canBeside = !!host.originalPane && mainWidth >= BESIDE_MIN_WIDTH;
-  // The person's kept choice; without one, Fill a form opens with the original beside (where it is possible) and the
-  // other views without it.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const wsWidth = useWidth(wsRef);
+  const compact = wsWidth > 0 && wsWidth <= COMPACT_MAX_WIDTH;
+  // Beside needs the wide form; the sidebar then folds to its rail, so the main area is the workbench less the rail.
+  const canBeside = !!host.originalPane && !compact && wsWidth - RAIL_WIDTH >= BESIDE_MIN_WIDTH;
+  // The person's kept choice; without one, every view opens with the original beside wherever there is room for it:
+  // the page as it was next to what Distill made of it.
   const [choice, setChoice] = useState<OriginalLayout | null>(() => readOriginal());
-  const layout: OriginalLayout = choice ?? (tab === "wayfill" ? "beside" : "hide");
+  const layout: OriginalLayout = choice ?? "beside";
   const [full, setFull] = useState(false);
   const [split, setSplit] = useState<number>(() => readSplit());
   const [dragging, setDragging] = useState(false);
   const mode: OriginalMode = full ? "full" : layout === "beside" && canBeside ? "beside" : "hide";
   const beside = mode === "beside";
+  /** The sidebar is an icon rail while the original is beside (the drawer opens it in full). */
+  const rail = beside;
 
   const chooseOriginal = useCallback((m: OriginalMode) => {
     if (m === "full") setFull(true);
@@ -230,15 +242,16 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   }), []);
 
   const waiting = handrail !== undefined && tab !== "handrail" ? agent.pending.length + agent.actions.length : 0;
+  // A sub-line only when it tells something: a result ("6 steps"), or why a view has nothing ("No form on this page").
   const views: { id: Tab; label: string; sub?: string }[] = [
-    { id: "focus", label: "Read", sub: page ? `${page.blocks.length} ${page.blocks.length === 1 ? "block" : "blocks"}` : undefined },
+    { id: "focus", label: "Read" },
     {
       id: "wayfill", label: "Fill a form",
-      sub: steps !== null ? (steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "No form on this page") : page ? (page.formCount ? "A form is on this page" : "No form on this page") : undefined,
+      sub: steps !== null ? (steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "No form on this page") : page && !page.formCount ? "No form on this page" : undefined,
     },
     {
       id: "recast", label: "New layout",
-      sub: !settings.recastEnabled ? "Switched off" : sections !== null ? `${sections} ${sections === 1 ? "section" : "sections"}` : "Made when you open it",
+      sub: !settings.recastEnabled ? "Switched off" : sections !== null ? `${sections} ${sections === 1 ? "section" : "sections"}` : undefined,
     },
     ...(handrail !== undefined ? [{ id: "handrail" as Tab, label: "Agent", sub: agent.connected ? "Connected" : "Not connected" }] : []),
   ];
@@ -261,7 +274,13 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const sideId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const closeDrawer = useCallback(() => { setDrawer(false); menuRef.current?.focus(); }, []);
+  const railRef = useRef<HTMLButtonElement>(null);
+  // Focus goes back to the menu button that opened it: the top bar's (compact) or the rail's (beside).
+  const closeDrawer = useCallback(() => {
+    setDrawer(false);
+    const top = menuRef.current;
+    (top && top.offsetParent !== null ? top : railRef.current ?? top)?.focus();
+  }, []);
   useEffect(() => {
     if (!drawer) return;
     closeRef.current?.focus();
@@ -289,28 +308,51 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
 
   const focus = page ? (
     <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo}
-      onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined} />
+      onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined}
+      onFill={page.formCount && steps !== 0 ? () => pick("wayfill") : undefined} />
   ) : null;
   /** The page as written (no AI run of its own), under the new layout's one notice when its AI call failed. */
   const asWritten = page ? (
     <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo} asWritten
       onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined} />
   ) : null;
-  const current = views.find((v) => v.id === tab);
+  /** The views tablist: one tab stop; arrow keys, Home and End move to a view and open it. */
+  const onTabsKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = views.findIndex((v) => v.id === tab);
+    const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? (at + 1) % views.length
+      : e.key === "ArrowUp" || e.key === "ArrowLeft" ? (at - 1 + views.length) % views.length
+        : e.key === "Home" ? 0 : e.key === "End" ? views.length - 1 : -1;
+    const v = views[to];
+    if (!v) return;
+    e.preventDefault();
+    pick(v.id);
+    document.getElementById(`tab-${v.id}`)?.focus();
+  };
+  /** The page's language by name, only when it is not the reader's own (and is known). */
+  const primary = (l: string) => l.split("-")[0]?.toLowerCase() ?? l;
+  const pageLang = page && page.lang !== "und" && primary(page.lang) !== primary(settings.readerLang) ? languageName(page.lang) : null;
+  const skip = (e: { preventDefault: () => void }) => { e.preventDefault(); panelRef.current?.focus(); };
+  const brandMark = brand ?? <span className="ws-brand-word">Distill</span>;
 
   return (
-    <div className="workspace" data-drawer={drawer ? "open" : undefined}>
+    <div className="workspace" ref={wsRef} data-drawer={drawer ? "open" : undefined} data-rail={rail ? "" : undefined}>
+      {/* The first stop: past the sidebar, straight to the view. Not a hash link: the hash is the app's router. */}
+      <a className="ws-skip" href="#panel" onClick={skip}>Skip to the page</a>
       <div className="ws-frame">
         <aside className="ws-side" id={sideId} aria-label="Distill">
           <div className="ws-brandrow">
-            <div className="ws-brand">{brand ?? <span className="ws-brand-word">Distill</span>}</div>
+            <div className="ws-brand">{brandMark}</div>
+            {/* The rail (the original is beside): the menu opens the sidebar in full over the page. */}
+            <button type="button" className="ws-railmenu" ref={railRef} aria-label="Open the menu" aria-expanded={drawer} aria-controls={sideId} onClick={() => setDrawer(true)}>
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
             <button type="button" className="ws-close" ref={closeRef} aria-label="Close the menu" onClick={closeDrawer}>
               <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
 
           {pages && (
-            <nav className="ws-sec" aria-label="Pages">
+            <nav className="ws-sec ws-sec-pages" aria-label="Pages">
               <p className="ws-sec-h" aria-hidden="true">Pages</p>
               {pages}
             </nav>
@@ -318,10 +360,11 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
 
           <nav className="ws-sec ws-sec-views" aria-label="Views">
             <p className="ws-sec-h" aria-hidden="true">Views</p>
-            <div role="tablist" aria-orientation="vertical" aria-label="Views" className="ws-views">
+            <div role="tablist" aria-orientation="vertical" aria-label="Views" className="ws-views" onKeyDown={onTabsKey}>
               {views.map((v, i) => (
                 <button key={v.id} role="tab" type="button" id={`tab-${v.id}`} aria-selected={tab === v.id} aria-controls="panel"
-                  aria-keyshortcuts={String(i + 1)} className="ws-navbtn" onClick={() => pick(v.id)}>
+                  tabIndex={tab === v.id ? 0 : -1} aria-keyshortcuts={String(i + 1)} title={rail ? (v.sub ? `${v.label}: ${v.sub}` : v.label) : undefined}
+                  className="ws-navbtn" onClick={() => pick(v.id)}>
                   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
                   <span className="ws-two">
                     {v.label}
@@ -329,28 +372,30 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
                       ? <span className="chip ws-badge" data-testid="agent-badge">{waiting} waiting</span>
                       : v.sub && <small>{v.sub}</small>}
                   </span>
-                  <kbd aria-hidden="true">{i + 1}</kbd>
+                  {v.id === "handrail" && waiting > 0 && <span className="ws-railcount" aria-hidden="true">{waiting}</span>}
                 </button>
               ))}
             </div>
           </nav>
 
           <div className="ws-sidefoot">
-            <ModelCard model={model} />
-            <Settings settings={settings} onChange={changeSettings} onSwitched={accountSwitched} />
-            {footer && <div className="ws-footslot">{footer}</div>}
+            <ModelRow model={model} />
+            <WhereResults />
+            <Settings settings={settings} onChange={changeSettings} onSwitched={accountSwitched} keys={views.length}>{footer}</Settings>
           </div>
         </aside>
         <div className="ws-scrim" aria-hidden="true" onClick={closeDrawer} />
 
-        <div className="ws-main" ref={mainRef}>
+        <main className="ws-main" id="ws-main">
           <div className="ws-mtop">
             <button type="button" className="ws-menu" ref={menuRef} aria-expanded={drawer} aria-controls={sideId} onClick={() => setDrawer(true)}>
               <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
               Menu
             </button>
-            <div className="ws-brand">{brand ?? <span className="ws-brand-word">Distill</span>}</div>
-            <span className="ws-mview">{current?.label}</span>
+            <div className="ws-brand">{brandMark}</div>
+            {/* The page's name, once, in the top bar (the header row folds away in the compact form). */}
+            <span className="ws-mtitle" aria-hidden="true" title={host.label()}>{host.label()}</span>
+            {compact && host.originalPane && <OriginalToggle mode={mode} onChange={chooseOriginal} />}
           </div>
           {/* The narrow form (the extension's side panel): the views stay one click away in a strip; the drawer keeps
               the pages, the model and the settings. */}
@@ -365,21 +410,19 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
             ))}
           </nav>
 
+          {/* One row: the way home, the page's name, its language when it is not the reader's, and the original. In the
+              compact form the row folds away (the name is in the top bar, the original is the top bar's button); the
+              heading stays for assistive technology. */}
           <header className="ws-head">
             <div className="ws-title">
-              {homeHref && (
+              {homeHref && !compact && (
                 <><a className="ws-home" href={homeHref}><span aria-hidden="true">‹</span> Home</a><span className="ws-sep" aria-hidden="true">/</span></>
               )}
               <h1>{host.label()}</h1>
-              {page && (
-                <span className="muted ws-meta">
-                  <span className="ws-tag" title={`The page is in ${page.lang}`}>{page.lang.toUpperCase()}</span>
-                  <span className="ws-blocks">{page.blocks.length} blocks read</span>
-                </span>
-              )}
+              {pageLang && <span className="muted ws-meta ws-lang" title={`The page is in ${pageLang}`} data-testid="page-lang">{pageLang}</span>}
             </div>
             {/* The extension has no Original control: the tab beside the panel is the original, never changed. */}
-            {host.originalPane && <OriginalControl mode={mode} canBeside={canBeside} onChange={chooseOriginal} />}
+            {host.originalPane && !compact && <OriginalControl mode={mode} canBeside={canBeside} onChange={chooseOriginal} />}
           </header>
 
           <ConfigNotice />
@@ -390,8 +433,8 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               // Always mounted in the same place, so the page (and what was typed into it) is never reloaded.
               <section className="ws-orig" id="ws-orig" aria-label="Original page" hidden={mode === "hide"}>
                 <div className="ws-pane-head">
-                  <span className="ws-pane-title">Original page{page ? <span className="muted"> · {page.lang}</span> : null}</span>
-                  {beside && <button type="button" className="btn btn-sm" onClick={() => chooseOriginal("full")}>Full</button>}
+                  <span className="ws-pane-title">Original page{pageLang ? <span className="muted"> · {pageLang}</span> : null}</span>
+                  {beside && <button type="button" className="btn btn-sm" title={ORIGINAL_LABELS.full.title} onClick={() => chooseOriginal("full")}>Only</button>}
                   <button type="button" className="btn btn-sm" onClick={() => chooseOriginal("hide")}>{beside ? "Hide" : "Back to Distill"}</button>
                 </div>
                 {host.originalPane(mode !== "hide")}
@@ -411,7 +454,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               </div>
             )}
 
-            <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="ws-view" hidden={mode === "full"}>
+            <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="ws-view" hidden={mode === "full"} tabIndex={-1} ref={panelRef}>
               {error && <p className="notice notice-warn" role="alert" data-testid="page-error">{error}</p>}
               {!page && !error && (
                 <div className="ws-content">
@@ -459,25 +502,25 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               )}
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );
 }
 
 const ORIGINAL_LABELS: Record<OriginalMode, { label: string; title: string }> = {
-  hide: { label: "Hide", title: "Show only Distill" },
+  hide: { label: "Off", title: "Show only Distill" },
   beside: { label: "Beside", title: "Show the original page next to Distill" },
-  full: { label: "Full", title: "Show the original page instead of Distill" },
+  full: { label: "Only", title: "Show the original page instead of Distill" },
 };
 
-/** Original: Hide · Beside · Full. A radio group, so arrow keys move between the choices. */
+/** Original page: Off · Beside · Only. A radio group, so arrow keys move between the choices. */
 function OriginalControl({ mode, canBeside, onChange }: { mode: OriginalMode; canBeside: boolean; onChange: (m: OriginalMode) => void }) {
   const id = useId();
   const choices: OriginalMode[] = canBeside ? ["hide", "beside", "full"] : ["hide", "full"];
   return (
     <div className="ws-original" data-testid="original-control">
-      <span className="ws-tool-label" id={`${id}-l`}>Original</span>
+      <span className="ws-tool-label" id={`${id}-l`}>Original page</span>
       <div className="seg" role="radiogroup" aria-labelledby={`${id}-l`}>
         {choices.map((c) => (
           <label key={c} className={mode === c ? "on" : ""} title={ORIGINAL_LABELS[c].title}>
@@ -488,6 +531,19 @@ function OriginalControl({ mode, canBeside, onChange }: { mode: OriginalMode; ca
         ))}
       </div>
     </div>
+  );
+}
+
+/** The compact form's Original: one button in the top bar that shows the untouched original, and brings Distill back. */
+function OriginalToggle({ mode, onChange }: { mode: OriginalMode; onChange: (m: OriginalMode) => void }) {
+  const on = mode !== "hide";
+  const words = on ? "Back to Distill" : "Show the original page";
+  return (
+    <button type="button" className="ws-origbtn" data-testid="original-control" aria-pressed={on} aria-label={words} title={words}
+      onClick={() => onChange(on ? "hide" : "full")}>
+      <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+      <span aria-hidden="true">Original</span>
+    </button>
   );
 }
 
@@ -536,22 +592,32 @@ export function AccountLine({ onSwitched }: { onSwitched?: () => void }) {
   );
 }
 
-function Settings({ settings, onChange, onSwitched }: { settings: UserSettingsDoc; onChange: (s: UserSettingsDoc) => void; onSwitched?: () => void }) {
+/** Settings, folded away until opened: the account, the reader's language (named in the summary), the new layout, the
+ *  shell's own choices (the web app's light and dark), the view keys, and reset. */
+function Settings({ settings, onChange, onSwitched, keys, children }: {
+  settings: UserSettingsDoc; onChange: (s: UserSettingsDoc) => void; onSwitched?: () => void; keys: number; children?: ReactNode;
+}) {
   const id = useId();
+  const lang = LANGS.find(([code]) => code === settings.readerLang)?.[1] ?? settings.readerLang;
   return (
-    <section className="ws-settings" aria-label="Settings">
-      <AccountLine onSwitched={onSwitched} />
-      <div className="ws-row">
-        <label htmlFor={`${id}-lang`}>I read in</label>
-        <select id={`${id}-lang`} value={settings.readerLang} onChange={(e) => onChange({ ...settings, readerLang: e.target.value })}>
-          {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select>
-      </div>
-      <label className="choice">
-        <input type="checkbox" checked={settings.recastEnabled} onChange={(e) => onChange({ ...settings, recastEnabled: e.target.checked })} />
-        Offer the new layout
-      </label>
-      <button type="button" className="btn btn-quiet ws-reset" onClick={() => onChange(DEFAULT_SETTINGS)}>Reset settings</button>
-    </section>
+    <details className="ws-settings" data-testid="settings">
+      <summary>Settings <span className="ws-settings-lang">· {lang}</span></summary>
+      <section className="ws-settings-body" aria-label="Settings">
+        <AccountLine onSwitched={onSwitched} />
+        <div className="ws-row">
+          <label htmlFor={`${id}-lang`}>I read in</label>
+          <select id={`${id}-lang`} value={settings.readerLang} onChange={(e) => onChange({ ...settings, readerLang: e.target.value })}>
+            {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </div>
+        <label className="choice">
+          <input type="checkbox" checked={settings.recastEnabled} onChange={(e) => onChange({ ...settings, recastEnabled: e.target.checked })} />
+          Offer the new layout
+        </label>
+        {children && <div className="ws-footslot">{children}</div>}
+        <p className="ws-keys">Keys 1 to {keys} switch views.</p>
+        <button type="button" className="btn btn-quiet ws-reset" onClick={() => onChange(DEFAULT_SETTINGS)}>Reset settings</button>
+      </section>
+    </details>
   );
 }
