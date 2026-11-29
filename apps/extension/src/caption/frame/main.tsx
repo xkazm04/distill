@@ -219,7 +219,7 @@ function Caption() {
           <div className="row" data-testid="cap-row">
             <img className="mark" src="icons/icon-32.png" alt="Distill" />
             <TourRow tours={tours} />
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
+            <button type="button" className="btn" onClick={() => void toggleOriginal()} data-testid="cap-original">Original</button>
           </div>
         ) : (
           <div className="row" data-testid="cap-row">
@@ -232,10 +232,10 @@ function Caption() {
             })()}
             <span className="sp" />
             {!phone && rowControls}
-            <button type="button" className="btn quiet more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
+            <button type="button" className="btn more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}
               onClick={() => setMore((m) => !m)} data-testid="cap-more-btn">More <span className="car" aria-hidden="true">{more ? "▾" : "▴"}</span></button>
-            <button type="button" className="btn quiet" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
-            {problem && !report && <button type="button" className="btn quiet" onClick={close}>Close</button>}
+            <button type="button" className="btn" onClick={() => void toggleOriginal()} disabled={!report} data-testid="cap-original">Original</button>
+            {problem && !report && <button type="button" className="btn" onClick={close}>Close</button>}
           </div>
         )}
         {/* U-09: More after the row in the DOM (drawn above it by `order`), so Tab from the row goes on into More

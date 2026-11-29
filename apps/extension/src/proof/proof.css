@@ -1,27 +1,32 @@
-/* r3-03 proof page (developer build only). Theme roles only, as the strip: no colour literal here. */
+/* r3-03 proof page (developer build only). Theme roles only, as the strip: no colour literal here. Sizes, space and
+   corners from the strip kit's scale (caption/frame/kit.css :root, imported first by main.tsx; U-20..U-22). */
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); }
-body { font-family: var(--font-body); color: var(--fg); font-size: 15px; line-height: 1.45; }
+body { font-family: var(--font-body); color: var(--fg); font-size: var(--k-fs); line-height: 1.45; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.proof { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 26px; margin: 0 0 8px; }
-h2 { font-size: 18px; margin: 0 0 4px; }
-h2.sub { margin-top: 24px; }
-.note { color: var(--muted); font-size: 14px; }
-.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 16px; }
-.btn { padding: 8px 14px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); background: var(--card); cursor: pointer; }
-.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.proof { max-width: 1200px; margin: 0 auto; padding: var(--k-sp-6) var(--k-sp-5) var(--k-sp-7); }
+h1, h2 { font-family: var(--font-display); font-weight: 600; line-height: 1.3; font-size: var(--k-fs-lg); }
+h1 { margin: 0 0 var(--k-sp-3); }
+h2 { margin: 0 0 var(--k-sp-2); }
+h2.sub { margin-top: var(--k-sp-6); }
+.note { color: var(--muted); font-size: var(--k-fs-sm); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-3); margin: var(--k-sp-4) 0 var(--k-sp-5); }
+/* U-23: the strip's buttons (secondary, primary) */
+.btn { display: inline-flex; align-items: center; min-height: var(--k-control); padding: var(--k-sp-2) var(--k-sp-4); border-radius: var(--k-radius);
+  border: 1px solid var(--k-edge); background: var(--card); cursor: pointer; font-size: var(--k-fs); }
+.btn:hover { background: var(--k-wash); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
 .btn:disabled { opacity: .5; cursor: default; }
-.fx { margin: 16px 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); border-radius: 12px; background: var(--card); }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; vertical-align: top; padding: 4px 8px; border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
+.fx { margin: var(--k-sp-5) 0; padding: var(--k-sp-4) var(--k-sp-5); border: 1px solid var(--k-quiet); border-radius: var(--k-radius-lg); background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: var(--k-fs-sm); }
+th, td { text-align: left; vertical-align: top; padding: var(--k-sp-2) var(--k-sp-3); border-top: 1px solid var(--k-quiet); }
 thead th { color: var(--muted); font-weight: 600; border-top: 0; }
 td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.ans { overflow-wrap: anywhere; }
-tr[data-status="failed"] td:nth-child(2) { font-weight: 700; }
-.page { display: block; width: 100%; height: 420px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius: 8px; background: var(--card); }
+tr[data-status="failed"] td:nth-child(2) { font-weight: 600; }
+.page { display: block; width: 100%; height: 420px; border: 1px solid var(--k-quiet); border-radius: var(--k-radius); background: var(--card); }
 /* r4-03: Google's Search Suggestions of a web check, in the strip's sealed frame (caption.css .ck-sugg). */
-.ck-sugg { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 640px; margin-top: 8px; }
-.ck-sugg-h { font-size: 13px; color: var(--muted); }
-.ck-sugg iframe { display: block; width: 100%; height: 52px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius: 8px; background: transparent; }
+.ck-sugg { display: flex; flex-direction: column; gap: var(--k-sp-1); width: 100%; max-width: 640px; margin-top: var(--k-sp-3); }
+.ck-sugg-h { font-size: var(--k-fs-xs); color: var(--muted); }
+.ck-sugg iframe { display: block; width: 100%; height: 52px; border: 1px solid var(--k-quiet); border-radius: var(--k-radius); background: transparent; }

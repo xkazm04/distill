@@ -195,7 +195,7 @@ export function ToursSection(props: { report: CleanReport; setReport: (r: CleanR
       <Rows className="tours-list">
         {t.tours.map((tour) => (
           <ActionRow key={tour.id} testid="cap-tour" attrs={{ "data-tour": tour.id }} className="tour-row"
-            text={<button type="button" className="btn sm" onClick={() => t.start(tour.id)} data-testid={`cap-tour-start-${tour.id}`}
+            text={<button type="button" className="btn" onClick={() => t.start(tour.id)} data-testid={`cap-tour-start-${tour.id}`}
               aria-label={`Start the tour ${tour.title}, ${tour.items.length} ${tour.items.length === 1 ? "step" : "steps"}`}>
               {tour.title}
             </button>}

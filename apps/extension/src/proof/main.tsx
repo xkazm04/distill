@@ -11,6 +11,8 @@ import type { LocalModelState } from "@distill/engine";
 import { isOnDeviceOnlyBuild, localModelState } from "@distill/web/ai";
 import { BRAND_DARK, BRAND_LIGHT } from "@distill/web/ui/theme/brand";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "@fontsource-variable/fredoka/wght.css";
+import "../caption/frame/kit.css";
 import "./proof.css";
 import { applyBinding } from "../sidepanel/applyBinding";
 import { canRunTask } from "../caption/frame/runTask";

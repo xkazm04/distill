@@ -65,6 +65,35 @@ KNOWN.forEach((k, i) => {
   if (!knownSeen.has(i)) { console.error(`check-tokens: KNOWN ${k.literal} is no longer in ${k.file} - delete the entry`); bad++; }
 });
 
+// ==== BEGIN extension block: the strip's scale (Wave B, U-20..U-22) ====
+// In the strip's CSS (apps/extension/src/caption/frame/*.css) and the proof page, a font size, a corner or a gap comes
+// from the kit's scale on kit.css :root (--k-fs-*, --k-radius*, --k-sp-*), the same px numbers as the web tokens: a px
+// literal there fails. 0 and percentages stay allowed (a square corner, a round knob). Same `token-literal-ok:` escape.
+const EXT_SCALE_FILES = [...walk(STRIP), "apps/extension/src/proof/proof.css"]
+  .map((f) => relative(".", f).replaceAll("\\", "/")).filter((f) => f.endsWith(".css"));
+const EXT_PX = /(?<![\w-])(font-size|border(?:-[a-z]+)*-radius|(?:row-|column-)?gap)\s*:[^;}]*?(?<![\w.-])\d*\.?\d+px/g;
+/** Every scale literal on one line of the strip's CSS (the property it was found on). */
+export function scaleLiterals(line) {
+  return [...line.matchAll(EXT_PX)].map((m) => m[1]);
+}
+const EXT_MUST_CATCH = ["font-size: 13px;", "border-radius: 9px;", "gap: 6px;", "gap: var(--k-sp-1) 14px;", "row-gap: 2px", "border-top-left-radius: 3px", ".a { font-size: 11px }"];
+const EXT_MUST_PASS = ["font-size: var(--k-fs-xs);", "border-radius: 50%;", "border-radius: 0;", "gap: var(--k-sp-3);", "--k-fs-xs: 13px; --k-radius: 10px;", "min-height: 32px;", "padding: 4px 12px;", "row-gap: 0;"];
+for (const s of EXT_MUST_CATCH) if (!scaleLiterals(s).length) { console.error(`check-tokens: extension self-test missed a scale literal in ${s}`); process.exit(1); }
+for (const s of EXT_MUST_PASS) if (scaleLiterals(s).length) { console.error(`check-tokens: extension self-test flagged ${s}`); process.exit(1); }
+if (!EXT_SCALE_FILES.some((f) => f.endsWith("frame/caption.css"))) { console.error("check-tokens: the strip's caption.css was not scanned for scale literals"); process.exit(1); }
+let extScaleSuppressed = 0;
+for (const f of EXT_SCALE_FILES) {
+  readFileSync(f, "utf8").split(/\r?\n/).forEach((line, i) => {
+    for (const prop of scaleLiterals(line)) {
+      if (SUPPRESS.test(line)) { extScaleSuppressed++; suppressed.push(`${f}:${i + 1} ${prop}`); continue; }
+      console.error(`${f}:${i + 1}: px ${prop} - use the kit's scale var(--k-fs-*|--k-radius*|--k-sp-*) from caption/frame/kit.css`);
+      bad++;
+    }
+  });
+}
+console.log(`check-tokens: extension scale checked (${EXT_SCALE_FILES.length} CSS files, ${extScaleSuppressed} suppressed)`);
+// ==== END extension block ====
+
 if (bad) { console.error(`check-tokens: ${bad} finding(s)`); process.exit(1); }
 console.log(`check-tokens: clean (${files.length} files; ${THEME_FILES.length} theme files hold the literals; ` +
   `${KNOWN.length} known, ${suppressed.length} suppressed)`);

@@ -296,8 +296,8 @@ function Consent(props: { checks: Checks }) {
     <div className="ck-ask" role="group" aria-label="Check facts on the web" data-testid="cap-check-consent">
       <p>{CONSENT_QUESTION}</p>
       <div className="ck-acts">
-        <button type="button" className="btn sm primary" onClick={props.checks.agree} data-testid="cap-check-agree">Check facts</button>
-        <button type="button" className="btn sm quiet" onClick={props.checks.notNow} data-testid="cap-check-notnow">Not now</button>
+        <button type="button" className="btn primary" onClick={props.checks.agree} data-testid="cap-check-agree">Check facts</button>
+        <button type="button" className="btn quiet" onClick={props.checks.notNow} data-testid="cap-check-notnow">Not now</button>
       </div>
     </div>
   );
@@ -316,7 +316,7 @@ export function ClaimCheck(props: { claim: Claim; checks: Checks }) {
   if (v === undefined) {
     return (
       <div className="ck" data-testid="cap-check" data-claim={claim.id} data-state="none">
-        <button type="button" className="btn sm" onClick={() => checks.check(claim)} disabled={!checks.loaded} data-testid="cap-check-btn"
+        <button type="button" className="btn" onClick={() => checks.check(claim)} disabled={!checks.loaded} data-testid="cap-check-btn"
           aria-label={`Check on the web: ${claim.text}`}>Check</button>
       </div>
     );
@@ -378,7 +378,7 @@ export function ChecksControls(props: { checks: Checks; claims: readonly Claim[]
         <>
           <Note testid="cap-checks-count">{done ? `Checked ${done} of ${claims.length} claims in the cloud.` : "Only the sentence, the page's title, its address and, when the page says, the day it was published are sent."}</Note>
           <div className="ck-acts">
-            <button type="button" className="btn sm" onClick={checks.checkAll} disabled={busy || done === claims.length} data-testid="cap-check-all">Check all</button>
+            <button type="button" className="btn" onClick={checks.checkAll} disabled={busy || done === claims.length} data-testid="cap-check-all">Check all</button>
           </div>
           <Switch checked={checks.auto} onChange={checks.setAuto} label="Check the top claims by themselves" testid="cap-check-auto" />
         </>

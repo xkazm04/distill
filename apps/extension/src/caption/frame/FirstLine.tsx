@@ -19,7 +19,9 @@ function roomFor(line: HTMLElement): number {
   let others = 0;
   let afterBreak = false;
   for (const el of Array.from(row.children) as HTMLElement[]) {
-    if (el.classList.contains("sp")) { afterBreak = el.getBoundingClientRect().width >= inner - 1; continue; }
+    // The spacer takes a gap of its own while it sits in the line (squeezed to 0 px it still has one beside it), so
+    // it is counted as one more piece; breaking the row in two (a phone) it is not in this line at all.
+    if (el.classList.contains("sp")) { afterBreak = el.getBoundingClientRect().width >= inner - 1; if (!afterBreak) others++; continue; }
     if (afterBreak || el === line || el.classList.contains("fl-measure") || el.classList.contains("vh")) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0) continue;

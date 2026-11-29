@@ -117,7 +117,7 @@ export function AskSection(_props: { report: CleanReport; setReport: (r: CleanRe
             <label htmlFor={inputId} className="vh">Your question about this page</label>
             <input id={inputId} className="ask-input" type="text" value={question} maxLength={QUESTION_MAX} autoComplete="off"
               spellCheck={false} placeholder="Ask about this page..." onChange={(e) => setQuestion(e.target.value)} data-testid="cap-ask-input" />
-            <button type="submit" className="btn sm" disabled={!cleanQuestion(question) || state.phase === "asking"} data-testid="cap-ask-go">Ask</button>
+            <button type="submit" className="btn" disabled={!cleanQuestion(question) || state.phase === "asking"} data-testid="cap-ask-go">Ask</button>
           </form>
           <div aria-live="polite" className="ask-out">
             {state.phase === "asking" && !state.preview && <Waiting label="Reading the page on this device..." shape="lines" rows={2} testid="cap-ask-waiting" />}
@@ -131,7 +131,7 @@ export function AskSection(_props: { report: CleanReport; setReport: (r: CleanRe
               <div className="ask-answer" data-testid="cap-ask-answer" data-src={state.source}>
                 <p className="ask-text" data-testid="cap-ask-text">{state.answer.answer}</p>
                 <div className="ask-foot">
-                  <button type="button" className="btn sm quiet" onClick={() => void show(state.answer)} data-testid="cap-ask-show">Show me</button>
+                  <button type="button" className="btn quiet" onClick={() => void show(state.answer)} data-testid="cap-ask-show">Show me</button>
                   <span className="chip sm" data-src={state.source} data-testid="cap-ask-where">{WHERE[state.source]}</span>
                 </div>
                 {gone && <Note>That part is no longer on the page.</Note>}

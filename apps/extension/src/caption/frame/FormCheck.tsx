@@ -83,7 +83,7 @@ export function FormCheckSection(props: { report: CleanReport }) {
     <Section id="cap-form-h" title="Form" testid="cap-form" className="form-check">
       <p className="k-line">{p.filled} of {plural(p.fields, "field", "fields")} filled.{required && <> {required}</>}</p>
       {p.errors > 0 && <p className="k-line form-errors">The page shows {plural(p.errors, "error", "errors")}.</p>}
-      {p.filled < p.fields && <button type="button" className="link" onClick={() => void next()}>Go to the next empty field</button>}
+      {p.filled < p.fields && <button type="button" className="btn quiet" onClick={() => void next()}>Go to the next empty field</button>}
       <Note>Counted on this device: whether each field is filled, never what is in it.</Note>
     </Section>
   );

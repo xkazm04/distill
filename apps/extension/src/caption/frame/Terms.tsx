@@ -126,7 +126,7 @@ export function TermsSection(_props: { report: CleanReport; setReport: (r: Clean
       <Note testid="cap-terms-line" attrs={{ "data-prices": String(s.prices), "data-dates": String(s.dates) }}>{line}</Note>
       {s.on && !s.allowed && (
         <p className="note">
-          <button type="button" className="link" onClick={allowRates} data-testid="cap-terms-allow">Show prices in {s.currency} too</button>{" "}
+          <button type="button" className="btn quiet" onClick={allowRates} data-testid="cap-terms-allow">Show prices in {s.currency} too</button>{" "}
           Distill downloads the European Central Bank's daily rates, once a day. Nothing about this page or you is sent.
         </p>
       )}
