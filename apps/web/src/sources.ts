@@ -1,4 +1,4 @@
-import { looksLikeHtml, textToHtml } from "./ui/dom";
+import { looksLikeHtml, pastedName, textToHtml } from "./ui/dom";
 import type { Tab } from "./ui";
 
 export const DEMOS: { id: string; title: string; blurb: string; tab: Tab; file: string }[] = [
@@ -33,7 +33,15 @@ export async function readPdfFile(file: File): Promise<OpenedPdf> {
   return { bytes, name: file.name || "form.pdf" };
 }
 
+/** Pasted text or HTML as a page, named by what it says (its title, else its first words), not "Pasted page". */
 export function fromPaste(input: string): Loaded {
-  const html = looksLikeHtml(input) ? input : textToHtml(input);
-  return { html, url: "https://pasted.local/", name: "Pasted page" };
+  if (!looksLikeHtml(input)) return { html: textToHtml(input), url: "https://pasted.local/", name: pastedName(input) };
+  let name = "";
+  try {
+    const doc = new DOMParser().parseFromString(input, "text/html");
+    name = doc.title.trim() ? pastedName(doc.title) : pastedName(doc.body?.textContent ?? "");
+  } catch {
+    name = "";
+  }
+  return { html: input, url: "https://pasted.local/", name: name && name !== "Pasted text" ? name : "Pasted page" };
 }
