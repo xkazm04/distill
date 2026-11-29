@@ -179,7 +179,7 @@ export function Sub(props: { testid?: string; children: ReactNode }) {
 /** Show me: scrolls the page to the thing and marks it. */
 export function ShowMe(props: { onClick: () => void; label: string; testid?: string; children?: ReactNode }) {
   return (
-    <button type="button" className="btn sm quiet" onClick={props.onClick} aria-label={props.label} data-testid={props.testid}>
+    <button type="button" className="btn quiet" onClick={props.onClick} aria-label={props.label} data-testid={props.testid}>
       {props.children ?? "Show me"}
     </button>
   );
@@ -188,7 +188,7 @@ export function ShowMe(props: { onClick: () => void; label: string; testid?: str
 /** Copy, then "Copied" for a moment. */
 export function CopyButton(props: { copied: boolean; onClick: () => void; label: string; testid?: string }) {
   return (
-    <button type="button" className="btn sm quiet" onClick={props.onClick} aria-label={props.label} data-testid={props.testid}>
+    <button type="button" className="btn quiet" onClick={props.onClick} aria-label={props.label} data-testid={props.testid}>
       {props.copied ? "Copied" : "Copy"}
     </button>
   );
@@ -197,8 +197,8 @@ export function CopyButton(props: { copied: boolean; onClick: () => void; label:
 /** Call for a tel: address, Write for a mailto: one; nothing for any other. Opens in the page's own window. */
 export function ReachLink(props: { href?: string; testid?: { call?: string; write?: string } }) {
   const h = props.href;
-  if (h?.startsWith("tel:")) return <a className="btn sm" href={h} target="_top" rel="noopener" data-testid={props.testid?.call}>Call</a>;
-  if (h?.startsWith("mailto:")) return <a className="btn sm" href={h} target="_top" rel="noopener" data-testid={props.testid?.write}>Write</a>;
+  if (h?.startsWith("tel:")) return <a className="btn" href={h} target="_top" rel="noopener" data-testid={props.testid?.call}>Call</a>;
+  if (h?.startsWith("mailto:")) return <a className="btn" href={h} target="_top" rel="noopener" data-testid={props.testid?.write}>Write</a>;
   return null;
 }
 
@@ -275,7 +275,7 @@ export function Failed(props: { why: ReactNode; onRetry?: () => void; testid?: s
       <Icon kind="alert" />
       <span className="k-failed-why">{props.why}</span>
       {props.onRetry && (
-        <button type="button" className="btn sm quiet k-retry" onClick={props.onRetry} data-testid={props.retryTestid} aria-label={props.retryLabel}>Try again</button>
+        <button type="button" className="btn quiet k-retry" onClick={props.onRetry} data-testid={props.retryTestid} aria-label={props.retryLabel}>Try again</button>
       )}
     </p>
   );

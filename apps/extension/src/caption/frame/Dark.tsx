@@ -39,6 +39,17 @@ async function apply(on: boolean, byItself: boolean): Promise<void> {
   }
 }
 
+/** U-27 (EF-28): the strip is dark only when Chrome or the system is dark AND the page under it is dark too: its own
+ *  ground (`pageDark`), or Dark page on. A white page in dark mode keeps the light strip, so it never lies on the page as
+ *  a dark slab. `pageDark` unknown (no report yet): the system decides. */
+export const stripDark = (systemDark: boolean, pageDark: boolean | undefined, darkPageOn: boolean): boolean =>
+  systemDark && (pageDark !== false || darkPageOn);
+
+/** Whether Dark page is on now (the shared state the section and the hook keep). */
+export function useDarkPageOn(): boolean {
+  return useSyncExternalStore(subscribe, () => current.dark);
+}
+
 /** Runs for the strip's whole life (main.tsx): once Clean answered, dark by itself when chosen before and the system
  *  is dark; follows the system while the strip is open. */
 export function useDark(report: CleanReport | null): void {

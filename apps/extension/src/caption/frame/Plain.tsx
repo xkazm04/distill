@@ -300,7 +300,7 @@ export function PlainRow(props: { report: CleanReport; plain: Plain; translate: 
   const working = state.phase === "working";
   const lang = langName(t.phase === "done" && !t.showingSource ? t.to ?? readerLang() : primary(props.report.lang));
   return (
-    <button type="button" className="btn quiet" data-testid="cap-plain" aria-busy={working || undefined} disabled={working}
+    <button type="button" className="btn" data-testid="cap-plain" aria-busy={working || undefined} disabled={working}
       title={on ? "Show the words as the page wrote them" : `Rewrite the main text in short, plain sentences (${lang}). Numbers, dates, amounts and names stay as written.`}
       onClick={() => void toggle()}>
       {working ? "Plain..." : on ? "As written" : "Plain"}

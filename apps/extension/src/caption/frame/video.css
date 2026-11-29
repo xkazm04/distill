@@ -2,16 +2,16 @@
    Theme roles only. */
 .more-part > .video, .more-part > .product { grid-column: 1 / -1; }
 .video-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--k-sp-5); max-height: 200px; overflow: auto; }
-.video-list li { display: flex; align-items: center; gap: var(--k-sp-3); min-height: var(--k-row); border-radius: 7px; padding: 0 6px; }
-.video-list li[aria-current="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.video-go { display: flex; align-items: center; gap: var(--k-sp-3); min-width: 0; flex: 1 1 auto; min-height: 32px; padding: 2px 0; background: none; border: 0;
+.video-list li { display: flex; align-items: center; gap: var(--k-sp-3); min-height: var(--k-row); border-radius: var(--k-radius-sm); padding: 0 var(--k-sp-3); }
+.video-list li[aria-current="true"] { background: var(--k-current); }
+.video-go { display: flex; align-items: center; gap: var(--k-sp-3); min-width: 0; flex: 1 1 auto; min-height: var(--k-control); padding: var(--k-sp-1) 0; background: none; border: 0;
   color: var(--fg); font: inherit; font-size: var(--k-fs); text-align: left; cursor: pointer; }
 .video-go:hover .video-title { text-decoration: underline; text-underline-offset: 3px; }
 .video-time { flex: 0 0 auto; min-width: 44px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .video-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .video-list li[aria-current="true"] .video-time { color: var(--fg); font-weight: 600; }
 .video-list li[aria-current="true"] .k-icon { color: var(--fg); }
-.video-tag, .video-now { flex: 0 0 auto; font-size: var(--k-fs-xs); padding: 1px 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); color: var(--muted); }
+.video-tag, .video-now { flex: 0 0 auto; font-size: var(--k-fs-xs); padding: var(--k-sp-1) var(--k-sp-3); border-radius: var(--k-radius-pill); background: var(--k-wash); color: var(--muted); }
 .video-now { color: var(--fg); }
 
 /* The page's own label beside the English kind ("Delivery · Doprava"): a wider label column, wrapped, never cut. */
@@ -19,5 +19,5 @@
 .product-card .k-fact { grid-template-columns: 150px minmax(0, 1fr) auto; }
 .product-card .k-label-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .product-name { margin: 0 0 var(--k-sp-2); font-weight: 600; }
-.product-specs { margin-top: 6px; }
-.product-specs > summary { cursor: pointer; font-size: var(--k-fs); min-height: 32px; display: flex; align-items: center; }
+.product-specs { margin-top: var(--k-sp-3); }
+.product-specs > summary { cursor: pointer; font-size: var(--k-fs); min-height: var(--k-control); display: flex; align-items: center; }

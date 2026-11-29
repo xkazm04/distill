@@ -53,12 +53,12 @@ export function ContactSection(props: { report: CleanReport }) {
               <span className="contact-main">
                 <ReachLink href={it.kind === "phone" || it.kind === "email" ? it.href : undefined} />
                 {it.kind === "contactPage" && it.href && (
-                  <button type="button" className="btn sm" onClick={() => { void chrome.tabs.update(tabId, { url: it.href as string }); }}>Open</button>
+                  <button type="button" className="btn" onClick={() => { void chrome.tabs.update(tabId, { url: it.href as string }); }}>Open</button>
                 )}
               </span>
               <CopyButton copied={copier.copied(it.id)} onClick={() => void copier.copy(it.id, it.kind === "contactPage" && it.href ? it.href : it.text)}
                 label={`Copy ${LABEL[it.kind].toLowerCase()}`} />
-              {!it.hidden && <button type="button" className="btn sm quiet" onClick={() => void show(it.id)}>Show on page</button>}
+              {!it.hidden && <button type="button" className="btn quiet" onClick={() => void show(it.id)}>Show on page</button>}
             </>} />
         ))}
       </Rows>

@@ -236,6 +236,10 @@ export interface CleanReport {
   kind: PageKind;
   /** The page scrolled no more while a cookie wall or pop-up was up; Clean let it scroll again. */
   unlockedScroll: boolean;
+  /** U-27 (EF-28): the page's own ground is dark (caption/dark.ts isAlreadyDark), read before Clean changed anything. The
+   *  strip follows it: a light page keeps the light strip in system dark mode unless Dark page is on. Absent: not read
+   *  (older reports, tests): the strip follows the system. */
+  pageDark?: boolean;
   /** Where `lang` came from: the page's lang attribute, its words (engine detectLang, #2), or neither ("und"). */
   langFrom: "page" | "text" | "none";
   /** Boxes of the main column widened into the room Clean freed (#1). 0: nothing needed it. */

@@ -30,7 +30,7 @@ export function CalmSection(props: { report: CleanReport; setReport: (r: CleanRe
   return (
     <Section id="cap-calm-h" title="Motion" testid="cap-calm" className="k-switches">
       <p className="k-line calm-line">{calmLine(report.calm)}</p>
-      <button type="button" className="btn sm" onClick={() => void play()} data-testid="cap-play">Play again</button>
+      <button type="button" className="btn" onClick={() => void play()} data-testid="cap-play">Play again</button>
       {problem && <Failed why={`Could not play again: ${problem.replace(/\.$/, "")}.`} />}
     </Section>
   );

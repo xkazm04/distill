@@ -23,7 +23,7 @@ import { clearTerms } from "./terms";
 import { clearLinks, linkNotes } from "./links";
 import { clearExplain, explainWords } from "./explain";
 import { clearConsent, consentAfterClean, loadConsentPrefs, onConsentLater, setConsent } from "./consent";
-import { clearDark } from "./dark";
+import { clearDark, isAlreadyDark } from "./dark";
 import { applyMedia, clearMedia, wakeMedia } from "./media";
 
 /** The consent switch for this site as Clean read it (r3-04): late banners are answered only while it is on. */
@@ -621,6 +621,8 @@ async function cleanOnce(doc: Document, win: Window): Promise<CleanReport> {
   const { page, keep, body, main, protect, items, removed, lang, langFrom } = readForClean(doc, win);
   const busy = performance.now() - t0 >= BUSY_READ_MS;
   const unlockedScroll = scrollLocked(doc, win);
+  // U-27 (EF-28): the page's own lightness, read before Distill changed anything, so the strip can follow it.
+  const pageDark = isAlreadyDark(doc, win);
 
   const anchor = win.scrollY > 0 ? anchorOf(keep, win) : null;
   if (!reducedMotion() && removed.size) {
@@ -639,7 +641,7 @@ async function cleanOnce(doc: Document, win: Window): Promise<CleanReport> {
   // Keep the reader's place: what they were looking at stays where it was on screen.
   if (anchor?.el.isConnected) win.scrollBy({ top: anchor.el.getBoundingClientRect().top - anchor.top, behavior: "instant" });
 
-  const base: CleanReport = { items, restored: [], lang, kind: page.kind, unlockedScroll, langFrom, widened: 0, comfort: 0, calm: { media: 0, motion: 0 }, unstuck: 0, tables: 0 };
+  const base: CleanReport = { items, restored: [], lang, kind: page.kind, unlockedScroll, pageDark, langFrom, widened: 0, comfort: 0, calm: { media: 0, motion: 0 }, unstuck: 0, tables: 0 };
   if (!state) return base; // closed meanwhile
 
   // Round 1 (spark universal-core): each module changes the page only through what it can take back.

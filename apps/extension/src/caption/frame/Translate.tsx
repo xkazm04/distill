@@ -473,13 +473,13 @@ export function TranslateRow(props: { report: CleanReport; translate: Translate 
   const { state, keepSource, retry } = props.translate;
   // r5-09: the status line says why it was not translated; the row offers Try again where that can help.
   if (state.phase === "failed" && retry) {
-    return <button type="button" className="btn quiet" data-testid="cap-translate-retry" onClick={() => void retry()}
+    return <button type="button" className="btn" data-testid="cap-translate-retry" onClick={() => void retry()}
       aria-label={`Try again: translate from ${langName(state.from ?? props.report.lang)}`}>Try again</button>;
   }
   if (state.phase !== "done" && !(state.held && state.phase === "idle")) return null;
   const label = state.showingSource ? `Show ${langName(state.to ?? readerLang())}` : `Keep ${langName(state.from ?? props.report.lang)}`;
   return (
-    <button type="button" className="btn quiet" data-testid="cap-keep-source" onClick={() => void keepSource(!state.showingSource)}>
+    <button type="button" className="btn" data-testid="cap-keep-source" onClick={() => void keepSource(!state.showingSource)}>
       {label}
     </button>
   );

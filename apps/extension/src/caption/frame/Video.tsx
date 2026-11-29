@@ -75,7 +75,7 @@ export function VideoRow(props: { report: CleanReport }) {
   const s = sponsorNow(v);
   if (!s) return null;
   return (
-    <button type="button" className="btn sm" onClick={() => void seekTo(s.end)} title={`${s.title}: skip to ${chapterTime(s.end)}`}
+    <button type="button" className="btn" onClick={() => void seekTo(s.end)} title={`${s.title}: skip to ${chapterTime(s.end)}`}
       data-testid="cap-video-skip">Skip sponsor</button>
   );
 }

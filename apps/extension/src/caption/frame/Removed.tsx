@@ -26,7 +26,7 @@ export function RemovedSection(props: { report: CleanReport; restore: (id: strin
                 <span className="k-text">{it.label}</span>
                 {back ? <span className="note removed-back">Back on the page</span> : (
                   <span className="k-acts">
-                    <button type="button" className="btn sm quiet" onClick={() => props.restore(it.id)} aria-label={`Show ${it.label} again`}>Show</button>
+                    <button type="button" className="btn quiet" onClick={() => props.restore(it.id)} aria-label={`Show ${it.label} again`}>Show</button>
                   </span>
                 )}
               </li>
@@ -34,7 +34,7 @@ export function RemovedSection(props: { report: CleanReport; restore: (id: strin
           })}
         </Rows>
       )}
-      {removed > 1 && <button type="button" className="link" onClick={() => props.restore("all")}>Show everything again</button>}
+      {removed > 1 && <button type="button" className="btn quiet" onClick={() => props.restore("all")}>Show everything again</button>}
       {report.unlockedScroll && <Note>The page could not scroll while its pop-up was up. Distill let it scroll again.</Note>}
     </Section>
   );
@@ -47,11 +47,11 @@ export function DistillLinks(props: {
   return (
     <section className="k-section links" aria-labelledby="cap-distill-h" data-testid="cap-distill">
       <ListHeader id="cap-distill-h" title="Distill" />
-      <button type="button" className="link" onClick={props.openPanel}>Open the full Distill panel</button>
-      <button type="button" className="link" onClick={props.close} data-testid="cap-close">Close Distill on this page</button>
+      <button type="button" className="btn quiet" onClick={props.openPanel}>Open the full Distill panel</button>
+      <button type="button" className="btn quiet" onClick={props.close} data-testid="cap-close">Close Distill on this page</button>
       <p className="model" data-testid="cap-model" data-state={model}>
         {model === "checking" ? "Checking the AI model on this device..." : MODEL_WORDS[model]}
-        {model === "downloadable" && !props.modelBlocked && <> <button type="button" className="link" onClick={props.download}>Download the model</button></>}
+        {model === "downloadable" && !props.modelBlocked && <> <button type="button" className="btn quiet" onClick={props.download}>Download the model</button></>}
       </p>
       {props.onDeviceOnly && <Note>{props.onDeviceOnly}</Note>}
     </section>

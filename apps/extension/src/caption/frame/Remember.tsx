@@ -166,7 +166,7 @@ export function RememberSection(props: { report: CleanReport; remember?: Remembe
         <>
           <Note testid="cap-remember-note">Distill opens by itself on {site}. Kept on this device only.</Note>
           {kept.length > 0 && <Note testid="cap-remember-kept">Remembered here: {kept.join(" · ")}.</Note>}
-          <button type="button" className="link" disabled={r.busy} onClick={() => void r.forget()} data-testid="cap-remember-forget">Forget this site</button>
+          <button type="button" className="btn quiet" disabled={r.busy} onClick={() => void r.forget()} data-testid="cap-remember-forget">Forget this site</button>
         </>
       ) : (
         <Note>Chrome will ask to let Distill open on {site} only.</Note>
