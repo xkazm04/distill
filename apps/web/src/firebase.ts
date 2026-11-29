@@ -127,3 +127,39 @@ async function init(): Promise<FirebaseServices> {
 export function remoteValue(services: FirebaseServices | null, key: RemoteConfigKey): string {
   return services?.config[key] || REMOTE_CONFIG_DEFAULTS[key];
 }
+
+// ---- Spark hackathon-eligibility (contract; WP4 implements) ------------------------------------------------------
+
+/** Who is signed in, for the account line in Settings. `google` carries the linked account's email for display only. */
+export type AccountState =
+  | { kind: "none" } // Firebase absent, the public build, or anonymous sign-in failed
+  | { kind: "anonymous" }
+  | { kind: "google"; email: string };
+
+/** How a "Link your Google account" press ended. Any failure leaves the anonymous user (and its data) as it was. */
+export type LinkResult =
+  | { ok: true; account: AccountState }
+  | { ok: false; reason: "cancelled" | "unavailable" | "other"; words: string };
+
+/** The account as it is now. */
+export async function accountState(): Promise<AccountState> {
+  return { kind: "none" };
+}
+
+/** Links the anonymous user to a Google account (web: popup; extension: offscreen document + hosted sign-in page).
+ *  When that Google account already has a Distill user, signs in to it instead. Needs a user gesture. */
+export async function linkGoogle(): Promise<LinkResult> {
+  return { ok: false, reason: "unavailable", words: "Linking a Google account is not available in this copy of Distill." };
+}
+
+/** How App Check was set up ("recaptcha" | "debug" | "off"), for the model card's legend; "off" when Firebase is absent. */
+export async function appCheckMode(): Promise<CommonServices["appCheck"]> {
+  return "off";
+}
+
+/** Realtime Remote Config: calls `onChange` with the keys that changed after they are activated (onConfigUpdate).
+ *  Returns an unsubscribe. No-op in the public build and when Firebase is absent. */
+export function onRemoteConfigChange(onChange: (keys: RemoteConfigKey[]) => void): () => void {
+  void onChange;
+  return () => {};
+}

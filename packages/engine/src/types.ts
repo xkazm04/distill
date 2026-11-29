@@ -413,6 +413,9 @@ export interface FormGuideDoc {
   structure: FormStructure;
   wizard: Wizard;
   updatedAt: string;
+  /** Remote Config `prompt_version` the guide was built under. A cached guide whose version differs from the active
+   *  one is a cache miss (rebuilt and overwritten). Omitted on guides cached before the field existed (= a miss). */
+  promptVersion?: string;
 }
 
 export const REMOTE_CONFIG_DEFAULTS = {

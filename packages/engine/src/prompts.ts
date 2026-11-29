@@ -203,6 +203,10 @@ export const prompts = {
       "</letter>",
     ].join("\n"),
 
+  /** Spark hackathon-eligibility WP1 (contract; the Letter builder writes the words): the same reading as readLetter,
+   *  for a PHOTO of the letter sent as an image part beside this text (web: on device first, cloud only on consent). */
+  readLetterPhoto: (readerLang = "en"): string => `readLetterPhoto (${readerLang}): not written yet`,
+
   // Envelope's reply wizard. It sees the letter text only, never what the person answers, so it is page class.
   buildReplyWizard: (letterText: string, readerLang = "en"): string =>
     [

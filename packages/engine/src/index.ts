@@ -51,3 +51,6 @@ export {
   PAPER_CONCEPTS, type PaperConcept, type Papers,
 } from "./papers.js";
 export { canOfferTranslation } from "./answerLang.js";
+// Spark hackathon-eligibility 2026-11-29 (contract; each module is filled by its package's builder).
+export { parseLetter, LETTER_IMAGE_TYPES, LETTER_IMAGE_MAX_SIDE, type LetterImageType, type LetterRead } from "./letter.js";
+export { partialJsonString } from "./partial.js";

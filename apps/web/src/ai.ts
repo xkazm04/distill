@@ -1,6 +1,6 @@
 // The one wrapper every AI call goes through. It asks the engine's Sieve (`route`) where the task may run, builds the
 // Firebase AI Logic model for that decision, and reports where it ran (from the SDK response, not from a guess).
-import { getGenerativeModel, type InferenceMode as SdkMode } from "firebase/ai";
+import { getGenerativeModel, type InferenceMode as SdkMode, type Part } from "firebase/ai";
 import { engine, type InferenceSource, type LocalModelState, type RouteDecision, type Task } from "./ui/engine";
 import { getFirebase, isFirebaseConfigured, remoteValue } from "./firebase";
 import { agentQueue, AgentStop, type AgentStopKind } from "./ui/agentQueue";
@@ -105,6 +105,23 @@ export function aiWords(e: unknown): string {
   return toAiError(e).message;
 }
 
+/** One part of a prompt: text, or an image the person chose (a letter photo). On device only JPEG and PNG are taken
+ *  (engine LETTER_IMAGE_TYPES); `data` is base64 without the `data:` prefix. */
+export type AiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
+/**
+ * Spark hackathon-eligibility (contract; WP2 implements). Options on one run:
+ * - `place: "device"` narrows the task to the device (only_on_device, no cloud configuration). Always allowed.
+ * - `place: "cloud"` sends a page or structure task to the cloud (only_in_cloud) after the person said yes on screen
+ *   (the letter's "Send this photo to the cloud"). Refused for a values task and in the on-device-only build.
+ * - `onText` streams: called with the whole reply text so far as it grows (generateContentStream, on device or in the
+ *   cloud). The returned `data` is still the finished answer, parsed exactly as without streaming.
+ */
+export interface RunOptions {
+  place?: "device" | "cloud";
+  onText?: (soFar: string) => void;
+}
+
 /** What a task was made from: the dev fake AI reads it, and the agent's door checks an answer against it. */
 export type RunContext = import("./dev/fake-ai").FakeContext & { readerLang?: string; kinds?: readonly string[] };
 
@@ -121,15 +138,15 @@ export function aiAvailable(agentActive = agentQueue.active()): boolean {
  * When the person chose "My agent" and the helper program is connected, a page or structure task with a door goes to
  * the agent's work queue instead (source "agent"). A values task never does: it stays on the device.
  */
-export async function run<T = unknown>(task: Task, prompt: string, schema: object | null, devContext: RunContext = {}): Promise<RunResult<T>> {
+export async function run<T = unknown>(task: Task, prompt: string | AiPart[], schema: object | null, devContext: RunContext = {}, opts: RunOptions = {}): Promise<RunResult<T>> {
   try {
     if (agentQueue.active() && engine.route(task).promptClass !== "values" && engine.agentCanDo(task)) {
       const started = performance.now();
-      const out = await agentQueue.post(task, prompt, schema, devContext);
+      const out = await agentQueue.post(task, typeof prompt === "string" ? prompt : textOf(prompt), schema, devContext);
       if (out.kind === "answer") return { data: out.data as T, source: "agent", ms: Math.round(performance.now() - started), reason: AGENT_REASON };
       // The person pressed "Use Distill's AI instead": the usual way, below.
     }
-    return await runRaw<T>(task, prompt, schema, devContext);
+    return await runRaw<T>(task, prompt, schema, devContext, opts);
   } catch (e) {
     const err = toAiError(e, isOnDeviceOnlyBuild() || engine.route(task).promptClass === "values");
     if (err !== e) console.warn(`[distill] AI task "${task}" failed (${err.kind}):`, e);
@@ -137,7 +154,13 @@ export async function run<T = unknown>(task: Task, prompt: string, schema: objec
   }
 }
 
-async function runRaw<T>(task: Task, prompt: string, schema: object | null, devContext: import("./dev/fake-ai").FakeContext): Promise<RunResult<T>> {
+/** The text parts of a prompt, joined (the agent's queue and the fake AI take text only). */
+function textOf(parts: readonly AiPart[]): string {
+  return parts.map((p) => ("text" in p ? p.text : "")).filter(Boolean).join("\n");
+}
+
+async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object | null, devContext: import("./dev/fake-ai").FakeContext, opts: RunOptions = {}): Promise<RunResult<T>> {
+  void opts; // WP2: place + onText
   const started = performance.now();
 
   if (import.meta.env.DEV && !isFirebaseConfigured()) {
@@ -191,7 +214,7 @@ async function runRaw<T>(task: Task, prompt: string, schema: object | null, devC
     { timeout: CLOUD_TIMEOUT_MS },
   );
 
-  const result = await withRetry(() => model.generateContent(prompt));
+  const result = await withRetry(() => model.generateContent(prompt as string | Part[]));
   const text = result.response.text();
   const data = (schema ? JSON.parse(stripFence(text)) : text) as T;
   return { data, source: sourceOf(result.response.inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: decision.reason };
@@ -341,7 +364,9 @@ function sourceOf(reported: string | undefined, decision: RouteDecision, mode: s
 
 // ---- local model state -------------------------------------------------------------------------------------------
 
-export async function localModelState(): Promise<LocalModelState> {
+/** `image: true` asks whether the local model takes an image prompt (the letter photo). WP2 implements the option. */
+export async function localModelState(opts: { image?: boolean } = {}): Promise<LocalModelState> {
+  void opts;
   if (import.meta.env.DEV && !isFirebaseConfigured() && new URLSearchParams(location.search).has("model")) {
     return (new URLSearchParams(location.search).get("model") as LocalModelState) ?? "unavailable";
   }
