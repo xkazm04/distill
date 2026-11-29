@@ -146,6 +146,9 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
 
   const setTab = useCallback((t: Tab) => { setTabState(t); onTab?.(t); }, [onTab]);
   useEffect(() => setTabState(initialTab), [initialTab]);
+  // An old link or a typed #/.../handrail with no helper bridge would open an empty panel: read the page instead.
+  const noAgentView = tab === "handrail" && handrail === undefined;
+  useEffect(() => { if (noAgentView) setTab("focus"); }, [noAgentView, setTab]);
   /** Choosing a view always shows Distill again (the original stays beside it when it was). */
   const pick = useCallback((t: Tab) => { setFull(false); setDrawer(false); setTab(t); }, [setTab]);
 
