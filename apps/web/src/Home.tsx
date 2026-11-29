@@ -4,27 +4,18 @@ import { isImageFile, NOT_A_PHOTO } from "./photo";
 import { DEMOS } from "./sources";
 import { Coil } from "./brand/Coil";
 import { DemoArt } from "./brand/DemoArt";
-import { Wordmark } from "./brand/Wordmark";
 import hero768 from "./brand/assets/hero-768.webp";
 import hero1280 from "./brand/assets/hero-1280.webp";
 import hero1920 from "./brand/assets/hero-1920.webp";
 
-/** Which view an example opens, in the words of the workspace tabs. */
-const OPENS: Record<string, string> = { focus: "Read", wayfill: "Fill a form", recast: "New layout", handrail: "Agent" };
+/** What an example does, as the verb on its card (the view it opens: Read, Fill a form, New layout, Agent). */
+const GO: Record<string, string> = { focus: "Read it", wayfill: "Fill it in", recast: "See the layout", handrail: "Hand it to your agent" };
 
+/** How it works: one line each. The privacy story is told here, once (values never leave the device: step 3). */
 const STEPS: { title: string; body: string }[] = [
-  {
-    title: "On your device first",
-    body: "Distill uses the AI model built into your browser when there is one. Then the page never leaves your computer.",
-  },
-  {
-    title: "The cloud only for structure",
-    body: "If your device cannot help, the cloud reads the page and the questions on a form: the structure, not your answers.",
-  },
-  {
-    title: "Your answers never leave",
-    body: "What you type into a form stays on this device. It is never sent to the cloud and never saved online.",
-  },
+  { title: "On your device first", body: "Uses your browser's built-in AI when it has one." },
+  { title: "The cloud only for structure", body: "Otherwise the cloud reads the page and the form's questions." },
+  { title: "Your answers never leave", body: "What you type into a form is never sent or saved online." },
 ];
 
 /** Where the extension install routes are (README, Install): the release download and build-it-yourself. */
@@ -76,87 +67,74 @@ export function Home({ onPaste, onPdf, onLetter }: {
     onPaste(text);
   }
 
+  const files = onPdf || onLetter;
   return (
     <main className="home">
       <section className="hero" aria-labelledby="home-title">
-        <div className="hero-print reveal" style={at(0)}>
-          <img className="hero-scene" src={hero1280} srcSet={`${hero768} 768w, ${hero1280} 1280w, ${hero1920} 1920w`}
-            sizes="(max-width: 1240px) 100vw, 1180px" width={1920} height={1080} fetchPriority="high"
-            alt="Forms and letters in many languages go into a still. Out come three simple steps: Read, Check, Done." />
-          <h1 className="hero-mark" id="home-title">
-            <Wordmark tone="ink" sizes="(max-width: 1240px) 36vw, 420px" />
-          </h1>
-        </div>
-
         <div className="hero-copy">
-          <div className="hero-words reveal" style={at(1)}>
-            <p className="tagline">Only what matters on the page.</p>
-            <p className="lead">
-              Paste a letter, a form or a web page. Distill tells you what it says in plain words, and helps you fill
-              it in, one step at a time.
-            </p>
+          <div className="hero-words reveal" style={at(0)}>
+            {/* The wordmark is the header's (above this column); the page's name is still the first thing a reader hears. */}
+            <h1 className="tagline" id="home-title"><span className="visually-hidden">Distill: </span>Only what matters on the page.</h1>
+            <p className="lead">Paste a letter, a form or a web page. Get it in plain words, and fill it in step by step.</p>
           </div>
 
-          <form onSubmit={submit} className="paste paste-card card-print reveal" style={at(2)}>
-            <label htmlFor="paste">Paste the text or HTML of a page, or a letter</label>
-            <textarea id="paste" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" />
-            {note && (
-              <p className="notice" role="status" data-testid="home-note">
-                {note === "empty" ? "Paste some text or a page first." : (
-                  <>A web page cannot open other websites. Copy the page text and paste it here, or {buildIt} to
-                    read any page.</>
-                )}
-              </p>
+          {/* ONE start card: paste is the primary path; a PDF form and a photo of a letter are the two other doors. */}
+          <div className="start-card card-print reveal" style={at(1)} data-testid="start-card">
+            <form onSubmit={submit} className="paste">
+              <label htmlFor="paste">Paste a page, a form or a letter</label>
+              <textarea id="paste" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" />
+              {note && (
+                <p className="notice" role="status" data-testid="home-note">
+                  {note === "empty" ? "Paste some text or a page first." : (
+                    <>A web page cannot open other websites. Copy the page text and paste it here, or {buildIt} to
+                      read any page.</>
+                  )}
+                </p>
+              )}
+              <button type="submit" className="btn btn-primary btn-lg drip">Make it clear</button>
+            </form>
+
+            {files && (
+              <div className="start-files">
+                <div className="start-doors">
+                  {onPdf && (
+                    <label className="btn" data-testid="open-pdf">
+                      <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h4" /></svg>
+                      Open a PDF form
+                      <input type="file" accept="application/pdf,.pdf" className="visually-hidden" onChange={(e) => void choosePdf(e)} />
+                    </label>
+                  )}
+                  {onLetter && (
+                    <span className="start-door" data-testid="letter-card">
+                      <label className="btn" data-testid="open-letter">
+                        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" /></svg>
+                        Photo of a letter
+                        <input type="file" accept="image/*" className="visually-hidden" onChange={chooseLetter} />
+                      </label>
+                    </span>
+                  )}
+                </div>
+                <p className="muted start-privacy" data-testid="start-privacy">
+                  {onLetter ? "Files are read on this device first. A photo goes to the cloud only if you say yes."
+                    : "The PDF opens on this device and is never uploaded."}
+                </p>
+                {pdfNote && <p className="notice notice-warn" role="alert" data-testid="pdf-note">{pdfNote}</p>}
+                {letterNote && <p className="notice notice-warn" role="alert" data-testid="letter-note">{letterNote}</p>}
+              </div>
             )}
-            <button type="submit" className="btn btn-primary btn-lg drip">Make it clear</button>
-          </form>
+          </div>
+        </div>
 
-          {onPdf && (
-            <div className="paste paste-card pdf-open reveal" style={at(3)}>
-              <p><strong>Or fill in a PDF form</strong></p>
-              <p className="muted">
-                The PDF is opened on this device and never uploaded. Distill fills in a copy, which you save as a new file.
-              </p>
-              <label className="btn" data-testid="open-pdf">
-                Open a PDF form
-                <input type="file" accept="application/pdf,.pdf" className="visually-hidden" onChange={(e) => void choosePdf(e)} />
-              </label>
-              {pdfNote && <p className="notice notice-warn" role="alert" data-testid="pdf-note">{pdfNote}</p>}
-            </div>
-          )}
-
-          {onLetter && (
-            <div className="paste paste-card letter-open reveal" style={at(3)} data-testid="letter-card">
-              <p><strong>Or read a letter from a photo</strong></p>
-              <p className="muted">
-                Take or choose a photo of an official letter. It is read on this device first, and the photo is never saved.
-              </p>
-              <label className="btn" data-testid="open-letter">
-                Read a letter
-                <input type="file" accept="image/*" className="visually-hidden" onChange={chooseLetter} />
-              </label>
-              {letterNote && <p className="notice notice-warn" role="alert" data-testid="letter-note">{letterNote}</p>}
-            </div>
-          )}
+        <div className="hero-print reveal" style={at(2)}>
+          <img className="hero-scene" src={hero1280} srcSet={`${hero768} 768w, ${hero1280} 1280w, ${hero1920} 1920w`}
+            sizes="(max-width: 900px) 100vw, 640px" width={1920} height={1080} fetchPriority="high"
+            alt="Forms and letters in many languages go into a still. Out come three simple steps: Read, Check, Done." />
         </div>
       </section>
 
       <section className="examples" aria-labelledby="examples-h">
-        <h2 id="examples-h" className="section-title reveal" style={at(3)}>Or try an example page</h2>
-        <ul className="demos">
-          {DEMOS.map((d, i) => (
-            <li key={d.id} className="reveal" style={at(4 + i)}>
-              <a className={`card demo demo-${d.id}`} href={`#/demo/${d.id}/${d.tab}`} data-testid={`demo-${d.id}`}>
-                <span className="demo-plate"><DemoArt id={d.id} /></span>
-                <span className="demo-text">
-                  <strong>{d.title}</strong>
-                  <span>{d.blurb}</span>
-                </span>
-                <span className="demo-go">Opens in {OPENS[d.tab] ?? "Read"} <span aria-hidden="true">→</span></span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <h2 id="examples-h" className="section-title reveal" style={at(2)}>Try an example</h2>
+        <ExampleCards from={3} />
       </section>
 
       <section className="how" aria-labelledby="how-h">
@@ -177,11 +155,32 @@ export function Home({ onPaste, onPdf, onLetter }: {
 
       <footer className="home-foot">
         <Coil className="foot-coil" turns={6} />
-        <p className="muted">
-          This page cannot open other websites for you. To read any page you are on, {buildIt}. What you type in a form stays on your device.
+        <p className="muted home-links">
+          <a href={EXTENSION_STEPS_URL} target="_blank" rel="noreferrer">Get the Distill extension</a> to read any page
+          <span aria-hidden="true"> · </span>
+          <a href={PRIVACY_URL} data-testid="privacy-link">Privacy policy</a>
         </p>
-        <p className="muted"><a href={PRIVACY_URL} data-testid="privacy-link">Privacy policy</a></p>
       </footer>
     </main>
+  );
+}
+
+/** The example pages as cards, each named by what it lets you do. Home lists them; so does a dead end (a missing example). */
+export function ExampleCards({ from = 0 }: { from?: number }) {
+  return (
+    <ul className="demos demo-cards">
+      {DEMOS.map((d, i) => (
+        <li key={d.id} className="reveal" style={at(from + i)}>
+          <a className={`card demo demo-${d.id}`} href={`#/demo/${d.id}/${d.tab}`} data-testid={`demo-${d.id}`}>
+            <span className="demo-plate"><DemoArt id={d.id} /></span>
+            <span className="demo-text">
+              <strong>{d.title}</strong>
+              <span>{d.blurb}</span>
+            </span>
+            <span className="demo-go">{GO[d.tab] ?? "Read it"} <span aria-hidden="true">→</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

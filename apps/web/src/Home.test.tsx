@@ -51,7 +51,37 @@ describe("Home paste note", () => {
   });
 });
 
-describe("Home letter card", () => {
+describe("Home start card", () => {
+  it("is ONE card: paste with the primary action, then the PDF and the photo as secondary doors", async () => {
+    host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    await act(async () => root.render(<Home onPaste={vi.fn()} onPdf={vi.fn()} onLetter={vi.fn()} />));
+    const card = host.querySelector('[data-testid="start-card"]');
+    expect(card?.querySelectorAll(".btn-primary")).toHaveLength(1);
+    expect(card?.querySelector(".btn-primary")?.textContent).toBe("Make it clear");
+    expect(card?.querySelector('[data-testid="open-pdf"]')?.textContent).toContain("Open a PDF form");
+    expect(card?.querySelector('[data-testid="open-letter"]')?.textContent).toContain("Photo of a letter");
+    expect(host.querySelectorAll('[data-testid="start-privacy"]')).toHaveLength(1);
+  });
+
+  it("names each example by what it does", async () => {
+    await paste("");
+    expect(host?.querySelector('[data-testid="demo-form"] .demo-go')?.textContent).toContain("Fill it in");
+    expect(host?.querySelector('[data-testid="demo-article"] .demo-go')?.textContent).toContain("Read it");
+    expect(host?.querySelector('[data-testid="demo-pricing"] .demo-go')?.textContent).toContain("See the layout");
+    expect(host?.querySelector("#examples-h")?.textContent).toBe("Try an example");
+  });
+
+  it("tells the privacy story once: How it works, in short lines", async () => {
+    await paste("");
+    const steps = Array.from(host?.querySelectorAll(".how-step p") ?? []).map((p) => p.textContent ?? "");
+    expect(steps).toHaveLength(3);
+    for (const s of steps) expect(s.split(/\s+/).length).toBeLessThanOrEqual(12);
+    expect(host?.querySelector(".home-foot")?.textContent).not.toContain("stays on your device");
+  });
+});
+
+describe("Home letter door", () => {
   async function render(onLetter = vi.fn()) {
     host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
@@ -67,7 +97,10 @@ describe("Home letter card", () => {
   it("offers to read a letter from a photo, taken or chosen, on this device first", async () => {
     await render();
     const card = host?.querySelector('[data-testid="letter-card"]');
-    expect(card?.textContent).toContain("read on this device first");
+    expect(card?.textContent).toContain("Photo of a letter");
+    // One privacy caption for both file doors: read here first, and the cloud only with the person's yes.
+    expect(host?.querySelector('[data-testid="start-privacy"]')?.textContent).toBe(
+      "Files are read on this device first. A photo goes to the cloud only if you say yes.");
     const input = card?.querySelector("input[type=file]");
     expect(input?.getAttribute("accept")).toBe("image/*");
     expect(input?.hasAttribute("capture")).toBe(false); // a phone offers camera OR a photo already taken

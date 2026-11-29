@@ -32,7 +32,7 @@ body { background: transparent; }
 .shell-home { display: inline-block; flex: none; border-radius: var(--radius-md); padding: var(--space-1); margin-left: calc(-1 * var(--space-1)); line-height: 0; }
 .shell-mark { display: block; height: 2.75rem; width: auto; transition: transform var(--dur-fast) var(--ease-expressive); }
 .shell-home:hover .shell-mark { transform: rotate(calc(-2.5deg * var(--motion-travel))) scale(calc(1 + .03 * var(--motion-travel))); }
-.shell-home-page .shell-head .shell-home { visibility: hidden; } /* the hero carries the big mark on Home */
+.shell-home-page .shell-mark { height: 3.25rem; } /* Home: the wordmark heads the left column of the hero */
 
 /* Settings > Appearance */
 .theme-switch {
@@ -78,37 +78,47 @@ body { background: transparent; }
 /* ---------- Home ---------- */
 .home { max-width: 74rem; margin: 0 auto; padding: var(--space-2) var(--space-6) var(--space-12); font-size: var(--text-lg); }
 
-/* The hero print: the scene with the real wordmark set into its empty corner. One of the two riso moments (the offset
-   print shadow); on the night ground the print is calmed (--hero-filter) so it is not the brightest thing on screen. */
+/* The hero: two columns from 901px. Left: the tagline, the lead and the ONE start card; right: the scene, cropped to
+   its right part (the still and the Read/Check/Done card) so the start card and the first example sit inside 900px.
+   The print is one of the two riso moments (the offset print shadow); on the night ground it is calmed (--hero-filter). */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--space-8) var(--space-12); align-items: start;
+}
 .hero-print {
-  position: relative; margin: 0; border: 2px solid var(--print-edge); border-radius: var(--radius); overflow: hidden;
+  position: relative; margin: var(--space-2) 0 0; border: 2px solid var(--print-edge); border-radius: var(--radius); overflow: hidden;
   background: var(--ink-paper); box-shadow: .7rem .7rem 0 var(--hero-shadow);
 }
-.hero-scene { display: block; width: 100%; height: auto; filter: var(--hero-filter); }
-.hero-mark { position: absolute; left: 4.2%; top: 6.5%; width: 34%; margin: 0; line-height: 0; filter: var(--hero-filter); }
-.hero-mark img { display: block; width: 100%; height: auto; }
-
-.hero-copy {
-  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--space-8) var(--space-12); align-items: start;
-  margin-top: var(--space-12);
+.hero-scene {
+  display: block; width: 100%; height: min(52vh, 460px); object-fit: cover; object-position: right center; filter: var(--hero-filter);
 }
+
+.hero-copy { display: grid; gap: var(--space-6); min-width: 0; }
 .tagline {
-  margin: 0 0 var(--space-4); font-family: var(--font-display); font-weight: 700; font-size: var(--text-display);
+  margin: 0 0 var(--space-3); font-family: var(--font-display); font-weight: 700; font-size: var(--text-display);
   line-height: 1.05; letter-spacing: -.015em; color: var(--fg); text-wrap: balance;
   text-shadow: .05em .045em 0 var(--misprint);
 }
-.hero-words .lead { font-size: var(--text-xl); line-height: 1.55; max-width: 32rem; margin: 0; }
+.hero-words .lead { font-size: var(--text-xl); line-height: 1.5; max-width: 32rem; margin: 0; }
 @media (prefers-contrast: more), (forced-colors: active) { .tagline { text-shadow: none; } }
 
-/* Home's input cards: the flat card recipe, the parts --space-3 apart. The ONE primary card (.card-print: paste) is the
-   second riso moment, with the butter offset print. */
-.paste-card {
-  display: grid; gap: var(--space-3); justify-items: start; background: var(--card); border: 1px solid var(--hairline);
+/* The ONE start card: paste (the primary action), then a PDF form and a photo of a letter as two secondary doors with
+   one shared privacy caption. The flat card recipe, the parts --space-3 apart; the butter offset print (.card-print) is
+   the second riso moment. */
+.start-card {
+  display: grid; gap: var(--space-4); background: var(--card); border: 1px solid var(--hairline);
   border-radius: var(--radius); padding: var(--space-6);
 }
-.paste-card > * { margin: 0; }
-.paste-card textarea { min-height: 8.5rem; }
-.paste-card .notice { justify-self: stretch; }
+.start-card .paste { display: grid; gap: var(--space-3); justify-items: start; margin: 0; }
+.start-card .paste > * { margin: 0; }
+.start-card textarea { min-height: 6.5rem; }
+.start-card .notice { justify-self: stretch; margin: 0; }
+.start-files { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+.start-files > * { margin: 0; }
+.start-doors { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.start-door { display: contents; }
+.start-doors .btn { cursor: pointer; }
+.start-doors .btn:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.start-privacy { font-size: var(--text-sm); }
 .card-print { border: 2px solid var(--line); box-shadow: .5rem .5rem 0 var(--ink-butter); }
 
 /* The drip on the primary action: a pink drop hangs from the button and falls when you point at it. */
@@ -127,25 +137,27 @@ body { background: transparent; }
 }
 
 .section-title { font-size: var(--text-3xl); margin: var(--space-12) 0 var(--space-6); }
+.examples .section-title { margin: var(--space-8) 0 var(--space-4); font-size: var(--text-2xl); }
 
-/* Examples: flat cards that lift on hover (no print shadow: that is for the hero and the primary card). */
-.home .demos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); }
-@media (max-width: 1180px) and (min-width: 901px) { .home .demos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.home .demos > li { display: flex; }
-.home .demo {
+/* Examples: flat cards that lift on hover (no print shadow: that is for the hero and the primary card). Home lists
+   them; so does the dead end of a missing example (inside the workbench frame). */
+.demo-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); }
+@media (max-width: 1180px) and (min-width: 901px) { .demo-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.demo-cards > li { display: flex; }
+.demo-cards .demo {
   flex: 1; margin: 0; padding: 0; overflow: hidden; gap: 0;
   transition: transform var(--dur-fast) var(--ease-expressive), box-shadow var(--dur-fast), border-color var(--dur-instant);
 }
-.home .demo:hover { transform: translateY(calc(-.25rem * var(--motion-travel))); box-shadow: var(--shadow-pop); border-color: var(--fg); }
-.home .demo:focus-visible { outline-offset: 4px; }
-.demo-plate { display: grid; place-items: center; height: 9rem; border-bottom: 1px solid var(--hairline); position: relative; overflow: hidden; }
+.demo-cards .demo:hover { transform: translateY(calc(-.25rem * var(--motion-travel))); box-shadow: var(--shadow-pop); border-color: var(--fg); }
+.demo-cards .demo:focus-visible { outline-offset: 4px; }
+.demo-plate { display: grid; place-items: center; height: 6.5rem; border-bottom: 1px solid var(--hairline); position: relative; overflow: hidden; }
 .demo-plate::after { content: ""; position: absolute; inset: 0; background-image: var(--grain); background-size: 220px; opacity: .35; mix-blend-mode: multiply; pointer-events: none; }
 .demo-form .demo-plate { background: var(--ink-butter); }
 .demo-guide .demo-plate { background: color-mix(in srgb, var(--ink-butter) 45%, var(--ink-pink-soft)); }
 .demo-article .demo-plate { background: var(--ink-pink-soft); }
 .demo-pricing .demo-plate { background: var(--ink-plum); }
-.demo-art { width: 9.5rem; height: auto; transition: transform var(--dur-base) var(--ease-expressive); }
-.home .demo:hover .demo-art { transform: scale(calc(1 + .06 * var(--motion-travel))) rotate(calc(2deg * var(--motion-travel))); }
+.demo-art { width: 7rem; height: auto; transition: transform var(--dur-base) var(--ease-expressive); }
+.demo-cards .demo:hover .demo-art { transform: scale(calc(1 + .06 * var(--motion-travel))) rotate(calc(2deg * var(--motion-travel))); }
 .demo-art .a-sheet { fill: var(--ink-paper); stroke: var(--ink-aubergine); stroke-width: 2; }
 .demo-art .a-ink { fill: var(--ink-aubergine); }
 .demo-art .a-ink-soft { fill: color-mix(in srgb, var(--ink-aubergine) 30%, var(--ink-paper)); }
@@ -158,7 +170,7 @@ body { background: transparent; }
 .demo-text strong { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.2; }
 .demo-go { margin-top: auto; padding: var(--space-2) var(--space-4) var(--space-4); font-weight: 600; color: var(--accent); }
 .demo-go span { display: inline-block; transition: transform var(--dur-fast) var(--ease-move); }
-.home .demo:hover .demo-go span { transform: translateX(calc(.3rem * var(--motion-travel))); }
+.demo-cards .demo:hover .demo-go span { transform: translateX(calc(.3rem * var(--motion-travel))); }
 
 /* How it works: the coil runs through the three numbered stops. */
 .how-track { position: relative; }
@@ -177,14 +189,13 @@ body { background: transparent; }
 
 .home-foot { margin-top: var(--space-12); text-align: center; font-size: var(--text-md); }
 .home-foot p { max-width: 36rem; margin: var(--space-3) auto 0; }
+.home-links a { display: inline-block; padding: var(--space-1) 0; }
 .foot-coil { width: 8rem; height: auto; }
 .foot-coil path { stroke: var(--ink-pink); stroke-width: 3; }
 
 /* Entrance: a short staggered rise, the mark settles in, the coil draws itself. */
 .reveal { animation: rise var(--dur-slow) var(--ease-enter) both; animation-delay: calc(var(--i, 0) * var(--motion-stagger)); }
 @keyframes rise { from { opacity: 0; transform: translateY(1.1rem); } }
-.hero-mark { animation: settle var(--dur-deliberate) var(--dur-base) var(--ease-expressive) both; }
-@keyframes settle { from { opacity: 0; transform: translateY(-.6rem) rotate(-4deg) scale(.94); } }
 .how-coil path { stroke-dasharray: 1; animation: draw var(--dur-draw) var(--dur-slow) var(--ease-move) both; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
@@ -223,12 +234,13 @@ body { background: transparent; }
 
 /* Narrow screens */
 @media (max-width: 900px) {
-  .hero-copy { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-8); }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .hero-scene { height: auto; max-height: 11rem; }
   .letter-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
   .letter-photo { position: static; max-width: 14rem; }
   .letter-photo img { max-height: 14rem; }
-  .home .demos { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .home .demo { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .demo-cards { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .demo-cards .demo { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); grid-template-rows: 1fr auto; }
   .demo-plate { grid-row: span 2; height: auto; min-height: 100%; border-bottom: 0; border-right: 1px solid var(--hairline); }
   .demo-art { width: 6rem; }
   .demo-text { padding: var(--space-3) var(--space-4) var(--space-1); }
@@ -250,8 +262,7 @@ body { background: transparent; }
   .theme-switch label { padding: 0 var(--space-2); justify-content: center; }
   .home { padding: var(--space-1) var(--space-4) var(--space-8); }
   .hero-print { box-shadow: .4rem .4rem 0 var(--hero-shadow); }
-  .hero-mark { width: 40%; left: 4%; top: 5%; }
-  .paste-card, .letter-panel { padding: var(--space-4); }
+  .start-card, .letter-panel { padding: var(--space-4); }
   .card-print { box-shadow: .35rem .35rem 0 var(--ink-butter); }
   .section-title { font-size: var(--text-2xl); margin-top: var(--space-8); }
   .work { padding: 0 var(--space-4) var(--space-12); }
