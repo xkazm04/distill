@@ -13,7 +13,7 @@ vi.mock("./firebase", () => ({
   remoteValue: (s: unknown, key: string) => remoteValue(s, key),
 }));
 
-const { run, localModelState, downloadLocalModel, AiError } = await import("./ai");
+const { run, localModelState, downloadLocalModel, AiError, CONSENTED_CLOUD_REASON } = await import("./ai");
 
 type Params = { mode: string; inCloudParams?: unknown; onDeviceParams?: { createOptions?: { expectedInputs?: unknown }; promptOptions?: { responseConstraint?: unknown } } };
 const paramsOf = (i = 0) => (getGenerativeModel.mock.calls[i] as [unknown, Params])[1];
@@ -83,6 +83,7 @@ describe("place", () => {
     getGenerativeModel.mockReturnValue(whole("{}", "in_cloud"));
     const r = await run("readLetter", [{ text: "read" }, photo], { type: "object" }, {}, { place: "cloud" });
     expect(r.source).toBe("in_cloud");
+    expect(r.reason).toBe(CONSENTED_CLOUD_REASON); // never the Sieve's "not your own details": the person sent their photo
     expect(paramsOf().mode).toBe("only_in_cloud");
     expect(paramsOf().inCloudParams).toMatchObject({ model: "a-cloud-model", generationConfig: { responseMimeType: "application/json" } });
   });

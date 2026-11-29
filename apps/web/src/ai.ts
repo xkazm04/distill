@@ -123,6 +123,10 @@ export interface RunOptions {
   onText?: (soFar: string) => void;
 }
 
+/** The source chip's reason for a run the person sent to the cloud themselves (the letter's "Send this photo to the
+ *  cloud"): what they chose is what was sent, so the Sieve's "not your own details" sentence would be untrue here. */
+export const CONSENTED_CLOUD_REASON = "Read in the cloud because you chose to send it. Only what you chose was sent, for this one reading.";
+
 /** What a task was made from: the dev fake AI reads it, and the agent's door checks an answer against it. */
 export type RunContext = import("./dev/fake-ai").FakeContext & { readerLang?: string; kinds?: readonly string[] };
 
@@ -257,7 +261,7 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
     ? await streamText(() => model.generateContentStream(request), opts.onText)
     : await withRetry(() => model.generateContent(request)).then((r) => ({ text: r.response.text(), inferenceSource: r.response.inferenceSource }));
   const data = (schema ? JSON.parse(stripFence(text)) : text) as T;
-  return { data, source: sourceOf(inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: decision.reason };
+  return { data, source: sourceOf(inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: opts.place === "cloud" ? CONSENTED_CLOUD_REASON : decision.reason };
 }
 
 type StreamStart = () => Promise<{
