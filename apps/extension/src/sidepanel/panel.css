@@ -1,26 +1,40 @@
-/* Side-panel-only styles. Every value comes from a theme role, so the panel follows the page's look or the Distill
-   style without branching on which one is active. */
+/* Side-panel-only styles. Every value comes from a theme role or a design-system token (apps/web/src/ui/styles.css
+   :root: --text-*, --space-*, --radius*, --control-*), so the panel follows the page's look or the Distill style
+   without branching on which one is active, and holds no number of its own (scripts/check-tokens.mjs, extension block). */
 
-.look { margin-top: 1.5rem; border-top: 2px solid var(--line); padding-top: .6rem; }
-.look label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-weight: 600; }
-.look select { font: inherit; font-weight: 400; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--fg);
+.look { margin-top: var(--space-6); border-top: 2px solid var(--line); padding-top: var(--space-2); }
+.look label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; }
+.look select { font: inherit; font-weight: 400; min-height: var(--control-lg); padding: var(--space-1) var(--space-2); border: 2px solid var(--fg);
   border-radius: var(--radius); background: var(--bg); color: var(--fg); }
-.look-note { margin: .4rem 0 0; color: var(--muted); font-size: .95rem; }
+.look-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-md); }
 
-/* The panel's own states when it may not read the tab: access needed, or a browser page. */
-.access { margin: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
-.access h2 { margin: 0; font-size: 1.15rem; }
+/* The panel's own states when it may not read the tab: access needed, or a browser page. U-68: the one-page step leads
+   as a numbered instruction; the wider grant is a secondary button under it. */
+.access { margin: var(--space-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.access h2 { margin: 0; font-size: var(--text-lg); }
 .access p { margin: 0; }
-.access .btn { min-height: 2.75rem; }
-.access-note { font-size: .95rem; }
-.access-wait { margin: 1rem; color: var(--muted); }
+.access .btn { min-height: var(--control-lg); }
+.access-note { font-size: var(--text-md); }
+.access-steps { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-md); }
+.access-steps li::marker { font-weight: 700; color: var(--fg); }
+.access-icon { display: inline-flex; vertical-align: -0.25em; width: 1.25em; height: 1.25em; margin: 0 var(--space-1);
+  padding: 1px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--card); }
+.access-icon img { width: 100%; height: 100%; }
+.access-or { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline); align-self: stretch; }
+.access-or .btn { font-weight: 600; }
+.access-wait { margin: var(--space-4); color: var(--muted); }
 
 /* A newer version, and the version this is. */
-.update { margin-top: 1rem; }
-.update-card { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
-.update-card h2 { margin: 0; font-size: 1.15rem; }
+.update { margin-top: var(--space-4); }
+.update-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.update-card h2 { margin: 0; font-size: var(--text-lg); }
 .update-card p, .update-byhand ol { margin: 0; }
-.update-card .btn { min-height: 2.75rem; }
-.update-note, .update-version { font-size: .95rem; }
-.update-version { margin: .6rem 0 0; }
-.update-byhand ol { padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; }
+.update-card .btn { min-height: var(--control-lg); }
+.update-note, .update-version { font-size: var(--text-md); }
+.update-version { margin: var(--space-3) 0 0; }
+.update-byhand ol { padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* U-68: the drawer behind Menu is top-aligned. In the panel the views live in the strip, so the drawer holds only the
+   model card and the settings: they follow the pages list instead of sinking to the bottom of an empty drawer. */
+.ws-side .ws-sidefoot { margin-top: 0; }
