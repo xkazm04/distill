@@ -7,7 +7,7 @@ import { engine } from "./engine";
 import { accentColor } from "./dom";
 import { setGuide } from "./guide";
 import { labelsKey, normLabel, type GuideStore } from "./guideStore";
-import { guideChangedText, guideChip, guideKind, guideSource, notFromGuideText, quoteCaption, type GuideLibrary } from "./guides";
+import { guideChangedText, guideChip, guideKind, guideLine, guideSource, notFromGuideText, quoteCaption, type GuideLibrary } from "./guides";
 import { clearProfile, loadProfile, rememberAnswers } from "./profile";
 import { clearPapers, loadPapers, proposePapers, rememberPapers } from "./papers";
 import { alreadyIn, languageName, toFormLanguage, translatorState } from "../translator";
@@ -949,10 +949,18 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         </div>
       )}
       {fromGuide && source && (
-        <div className={`notice wf-guide wf-guide-${guideKind(fromGuide.guide)}`} data-testid="guide-source" data-kind={guideKind(fromGuide.guide)}>
-          <p>
-            <strong>{fromGuide.guide.formName.en}</strong> <span className="muted" lang={fromGuide.guide.formLang}>({fromGuide.guide.formName.cs})</span>
-          </p>
+        // One line: the guide, who checked it (or draft / example) and the official instructions. The details open by
+        // themselves only when they warn: a draft, or a form that changed since the guide was written.
+        <details className={`notice wf-guide wf-guide-${guideKind(fromGuide.guide)}`} data-testid="guide-source" data-kind={guideKind(fromGuide.guide)}
+          open={guideKind(fromGuide.guide) === "draft" || fromGuide.changed > 0}>
+          <summary className="wf-guide-line">
+            <strong>{fromGuide.guide.formName.en}</strong>
+            <span aria-hidden="true"> · </span><span data-testid="guide-line">{guideLine(fromGuide.guide)}</span>
+            {source.link && (
+              <><span aria-hidden="true"> · </span><a href={fromGuide.guide.instructionsUrl} target="_blank" rel="noopener noreferrer">Official instructions</a></>
+            )}
+          </summary>
+          <p className="muted" lang={fromGuide.guide.formLang}>{fromGuide.guide.formName.cs}</p>
           <p>
             {source.before}
             {source.link && <a href={fromGuide.guide.instructionsUrl} target="_blank" rel="noopener noreferrer" data-testid="guide-instructions">{source.link}</a>}
@@ -965,7 +973,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
               {fromGuide.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
           )}
-        </div>
+        </details>
       )}
       {changed && (
         <div className="notice" role="status" data-testid="form-changed">

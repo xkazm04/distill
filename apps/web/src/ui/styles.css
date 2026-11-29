@@ -410,6 +410,8 @@ html:has(.workspace) { font-size: 100%; }
 .chip-guide::before { content: ""; width: .5em; height: .65em; border: 2px solid currentColor; border-left-width: 4px; border-radius: 1px; flex: none; }
 .chip-guide-draft { border-style: dashed; background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); }
 .chip-guide-demo { border-style: dotted; }
+.wf-guide > summary { cursor: pointer; overflow-wrap: anywhere; }
+.wf-guide[open] > summary { margin-bottom: .35rem; }
 .wf-guide p { margin: 0; }
 .wf-guide p + p { margin-top: .25rem; }
 .wf-guide-draft { background: var(--warn-bg); color: var(--warn-fg); border-left-color: var(--warn-fg); }
