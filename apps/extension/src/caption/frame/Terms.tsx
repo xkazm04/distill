@@ -29,11 +29,13 @@ export interface TermsState {
   noRates: boolean;
   prices: number;
   dates: number;
+  /** Prices in another currency the page shows but that were not written (no rates). */
+  unpriced: number;
   problem: string | null;
 }
 
 const locale = (): string => navigator.language || "en";
-let st: TermsState = { phase: "idle", on: true, currency: currencyOfLocale(locale()), allowed: false, rates: null, noRates: false, prices: 0, dates: 0, problem: null };
+let st: TermsState = { phase: "idle", on: true, currency: currencyOfLocale(locale()), allowed: false, rates: null, noRates: false, prices: 0, dates: 0, unpriced: 0, problem: null };
 const subs = new Set<() => void>();
 const set = (patch: Partial<TermsState>) => { st = { ...st, ...patch }; subs.forEach((f) => f()); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -67,7 +69,7 @@ async function apply(): Promise<void> {
       ? { type: "distill:caption:terms" as const, on: true, currency: st.currency, locale: locale(), ...(rates ? { rates } : {}) }
       : { type: "distill:caption:terms" as const, on: false };
     const n = await send<"distill:caption:terms">(req);
-    set({ phase: "ready", prices: n.prices, dates: n.dates });
+    set({ phase: "ready", prices: n.prices, dates: n.dates, unpriced: n.unpriced ?? 0 });
   } catch (e) {
     set({ phase: "ready", problem: e instanceof Error ? e.message : String(e) });
   }
@@ -129,7 +131,8 @@ export function TermsSection(_props: { report: CleanReport; setReport: (r: Clean
         </p>
       )}
       {s.on && s.allowed && s.rates && <Note testid="cap-terms-rates">Rates of {rateDay(s.rates)} from the European Central Bank, kept on this device. Point at a price to see its rate.</Note>}
-      {s.on && s.allowed && s.noRates && <Failed why="The rates could not be downloaded just now: only dates are written." onRetry={() => { set({ noRates: false }); void apply(); }}
+      {/* U-07: the rates' failure only matters on a page with a price they would have written. */}
+      {s.on && s.allowed && s.noRates && s.unpriced > 0 && <Failed why="The rates could not be downloaded just now: only dates are written." onRetry={() => { set({ noRates: false }); void apply(); }}
         retryTestid="cap-terms-retry" retryLabel="Try again: download the rates" />}
       {s.problem && <Failed why={`Prices and dates were not written: ${s.problem.replace(/\.$/, "")}.`} />}
     </Section>

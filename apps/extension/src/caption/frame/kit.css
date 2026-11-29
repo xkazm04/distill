@@ -69,7 +69,9 @@
 /* ---- empty and failed (r5-09) ---- */
 .k-empty { margin: 0; font-size: var(--k-fs-sm); color: var(--muted); }
 .k-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-2) var(--k-sp-3); margin: var(--k-sp-1) 0 0; font-size: var(--k-fs-sm); color: var(--fg); }
-.k-failed-why { min-width: 0; flex: 0 1 auto; }
+.k-failed-why { min-width: 0; flex: 1 1 10rem; }
+/* U-07: the icon stays on its sentence's first line (the sentence takes the room, Try again wraps under it) */
+.k-failed > .k-icon { align-self: flex-start; margin-top: .15em; }
 .k-retry { margin-left: calc(-1 * var(--k-sp-2)); }
 
 /* ---- focus: clear on every control of the strip (the base rule is in caption.css) ---- */

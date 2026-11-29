@@ -303,7 +303,8 @@ export interface ContentReplies {
   /** `alreadyDark`: the page was dark already, so nothing was changed. */
   "distill:caption:dark": { dark: boolean; alreadyDark: boolean };
   "distill:caption:byline": Byline;
-  "distill:caption:terms": { prices: number; dates: number };
+  /** `unpriced`: prices in another currency shown on the page but not written (no rates); omitted when none. */
+  "distill:caption:terms": { prices: number; dates: number; unpriced?: number };
   "distill:caption:actions": ActionItem[];
   "distill:caption:markActions": { marked: number };
   "distill:caption:showAction": { found: boolean };
