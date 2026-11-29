@@ -178,7 +178,7 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
 
   const rebuild = () => { built.delete(key); setAttempt((n) => n + 1); };
   const rebuildButton = (
-    <button type="button" className="btn btn-small" onClick={rebuild} data-testid="recast-rebuild">Rebuild the layout</button>
+    <button type="button" className="btn btn-sm" onClick={rebuild} data-testid="recast-rebuild">Rebuild the layout</button>
   );
 
   const note = (n: ReactNode) => <div className="ws-content">{n}</div>;

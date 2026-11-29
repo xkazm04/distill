@@ -907,7 +907,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
     try { await host.saveCopy?.(); setSaving("saved"); } catch (e) { console.warn("[distill] could not save:", e); setSaving("failed"); }
   } : null;
   const saveButton = (primary: boolean, onClick: () => void = () => void saveCopy?.()) => saveCopy && (
-    <button type="button" className={primary ? "btn btn-primary" : "btn btn-small"} disabled={saving === "busy"} onClick={onClick} data-testid="save-copy">
+    <button type="button" className={primary ? "btn btn-primary" : "btn btn-sm"} disabled={saving === "busy"} onClick={onClick} data-testid="save-copy">
       Save the filled copy
     </button>
   );
@@ -993,7 +993,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         <div className="notice" role="status" data-testid="form-changed">
           <p>This form changed on the page, so these steps may not fit it any more.</p>
           <div className="nav">
-            <button type="button" className="btn btn-small btn-primary" onClick={() => { setChanged(false); setNonce((n) => n + 1); }}>Start again</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => { setChanged(false); setNonce((n) => n + 1); }}>Start again</button>
           </div>
         </div>
       )}
@@ -1015,7 +1015,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
       {origin?.kind === "basic" && origin.retry && (
         <p className="notice notice-warn" role="status" data-testid="basic-why">
           {origin.why === AI_WORDS.busy ? "The AI is busy right now" : origin.why.replace(/\.$/, "")}, so these steps use the form's own words, one per field.{" "}
-          <button type="button" className="btn btn-small" onClick={() => setNonce((n) => n + 1)} data-testid="basic-retry">Try again</button>
+          <button type="button" className="btn btn-sm" onClick={() => setNonce((n) => n + 1)} data-testid="basic-retry">Try again</button>
         </p>
       )}
       {restored && !changed && (
@@ -1116,7 +1116,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                         return (
                           <div className="wf-translate" data-testid="translate">
                             {!current && trState !== "unavailable" && (
-                              <button type="button" className="btn btn-small" onClick={() => void putInto(f)} data-testid="translate-offer">Put into {lang}</button>
+                              <button type="button" className="btn btn-sm" onClick={() => void putInto(f)} data-testid="translate-offer">Put into {lang}</button>
                             )}
                             {!current && trNote && <small className="muted" data-testid="translate-note">{trNote}</small>}
                             {current?.status === "busy" && (
@@ -1131,8 +1131,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                                 <p><strong>This says:</strong> <span data-testid="translate-back">{current.back}</span></p>
                                 <p className="muted">A machine translation. For an important answer, check it with someone who reads {lang}.</p>
                                 <div className="nav">
-                                  <button type="button" className="btn btn-small btn-primary" onClick={() => chooseTranslation(f, current.translated)} data-testid="translate-use">Use the {lang} words</button>
-                                  <button type="button" className="btn btn-small" onClick={() => setTr((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; })} data-testid="translate-keep">Keep my words</button>
+                                  <button type="button" className="btn btn-sm btn-primary" onClick={() => chooseTranslation(f, current.translated)} data-testid="translate-use">Use the {lang} words</button>
+                                  <button type="button" className="btn btn-sm" onClick={() => setTr((x) => { const { [f.fieldId]: _gone, ...rest } = x; return rest; })} data-testid="translate-keep">Keep my words</button>
                                 </div>
                               </div>
                             )}
@@ -1150,8 +1150,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                         <div className="field-tools">
                           {localReady && (
                             <>
-                              {hasProfile && <button type="button" className="btn btn-small" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
-                              {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-small" onClick={() => void check(f)}>Check this answer</button>}
+                              {hasProfile && <button type="button" className="btn btn-sm" onClick={() => void suggest(f)}>Suggest from my saved answers</button>}
+                              {(values[f.fieldId] ?? "").trim() && <button type="button" className="btn btn-sm" onClick={() => void check(f)}>Check this answer</button>}
                             </>
                           )}
                           {growing[f.fieldId] !== undefined
@@ -1167,7 +1167,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                   <p className="muted wf-model-note" data-testid="suggest-note">
                     {modelNote(model.state)}
                     {model.state === "downloadable" && (
-                      <>{" "}<button type="button" className="btn btn-small" onClick={() => void model.download()} data-testid="suggest-download">Download</button></>
+                      <>{" "}<button type="button" className="btn btn-sm" onClick={() => void model.download()} data-testid="suggest-download">Download</button></>
                     )}
                   </p>
                 )}
@@ -1175,9 +1175,9 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                   <div className="notice notice-warn" role="alert" data-testid="write-problem">
                     <p>{writeProblemText(problem, (id) => fields.get(id)?.label || id)}</p>
                     <div className="nav">
-                      <button type="button" className="btn btn-small" onClick={showOriginal}>Show original form</button>
-                      {problem.unreachable && <button type="button" className="btn btn-small" onClick={() => void commit(false)}>Try again</button>}
-                      <button type="button" className="btn btn-small btn-link" onClick={() => go(idx + 1)}>Go to the next step</button>
+                      <button type="button" className="btn btn-sm" onClick={showOriginal}>Show original form</button>
+                      {problem.unreachable && <button type="button" className="btn btn-sm" onClick={() => void commit(false)}>Try again</button>}
+                      <button type="button" className="btn btn-sm btn-quiet" onClick={() => go(idx + 1)}>Go to the next step</button>
                     </div>
                   </div>
                 )}
@@ -1191,7 +1191,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                 <div className="nav">
                   <button type="button" className="btn" disabled={idx === 0} onClick={() => go(idx - 1)}>Back</button>
                   <span className="ws-grow" />
-                  <button type="button" className="btn btn-link" onClick={() => void commit(true)}>Skip</button>
+                  <button type="button" className="btn btn-quiet" onClick={() => void commit(true)}>Skip</button>
                   <button type="button" className="btn btn-primary" disabled={missing.length > 0} onClick={() => void commit(false)}>
                     {idx === steps.length - 1 ? "Finish" : "Next"}
                   </button>
@@ -1235,7 +1235,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                             </span>
                             <span className="wf-account-v">{shownNow || <span className="muted">(empty)</span>}</span>
                             <span className="wf-account-s">{ACCOUNT_WORDS[r.status]}</span>
-                            {at >= 0 && <button type="button" className="btn btn-link btn-small" onClick={() => go(at)} data-testid="account-go">Go to this step</button>}
+                            {at >= 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={() => go(at)} data-testid="account-go">Go to this step</button>}
                           </li>
                         );
                       })}
@@ -1247,7 +1247,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                 <div className="notice notice-warn" role="alert" data-testid="account-ask">
                   <p>{finishAsk(finish.rows)}</p>
                   <div className="nav">
-                    <button type="button" className="btn btn-small" onClick={() => { const what = askedOnce; setAskedOnce(null); if (what === "save") void saveCopy?.(); else showOriginal(); }}>Continue anyway</button>
+                    <button type="button" className="btn btn-sm" onClick={() => { const what = askedOnce; setAskedOnce(null); if (what === "save") void saveCopy?.(); else showOriginal(); }}>Continue anyway</button>
                   </div>
                 </div>
               )}
@@ -1264,13 +1264,13 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
               {forgotten
                 ? "Your answers to this form were forgotten on this device. What is already filled in on the page stays there."
                 : "Your answers to this form are kept on this device until you close the tab, so a reload does not lose them."}
-              {!forgotten && <>{" "}<button type="button" className="btn btn-link" onClick={() => void forget()}>Forget my answers</button></>}
+              {!forgotten && <>{" "}<button type="button" className="btn btn-quiet" onClick={() => void forget()}>Forget my answers</button></>}
             </p>
           )}
           {savedCount > 0 && (
             <p className="muted wf-saved" data-testid="wf-saved-answers">
               {savedCount} saved {savedCount === 1 ? "answer is" : "answers are"} on this device only.{" "}
-              <button type="button" className="btn btn-link" onClick={() => { clearProfile(); clearPapers(); setProfile({}); setPaperCount(0); }}>Delete them</button>
+              <button type="button" className="btn btn-quiet" onClick={() => { clearProfile(); clearPapers(); setProfile({}); setPaperCount(0); }}>Delete them</button>
             </p>
           )}
           <MyFormWords words={formWords} />

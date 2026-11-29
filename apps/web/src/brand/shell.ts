@@ -24,12 +24,16 @@ export const SHELL_TOKENS = [
   "--coil-ink",       // the How-it-works coil: butter, deepened with aubergine on paper so it still shows
   "--coil-width",
   "--num-shadow",     // the offset shadow behind the numbered stops
-  // The workbench sidebar (and its compact top bar): the brand aubergine in both states, as chrome. brand.css binds the
-  // shared UI's --sb-* names to these on the web; the extension keeps the role-derived defaults of ui/styles.css.
+  "--hero-shadow",    // the hero print's offset shadow: hot pink on paper, a quieter pink on the night ground
+  "--hero-filter",    // calms the paper-white hero print on the night ground (none on paper)
+  // The workbench sidebar (and its compact top bar): the brand aubergine as chrome; in dark one step below the night
+  // ground, so the levels read sidebar < page < card. brand.css binds the shared UI's --sb-* names to these on the
+  // web; the extension keeps the role-derived defaults of ui/styles.css.
   "--side-ground",
   "--side-ink",       // text on the ground
   "--side-muted",     // secondary text on the ground
-  "--side-line",
+  "--side-line",      // structure (hairlines) on the ground
+  "--side-control",   // the border of a control on the ground (>= 3:1)
   "--side-hover",
   "--side-active",    // the current item's ground
   "--side-current",   // the current item's text
@@ -69,24 +73,32 @@ const INKS = {
   "--ink-plum": PLUM,
 } as const;
 
-/** The sidebar is chrome: the same aubergine ground and paper ink in both states, so the brand lives there while the
- *  work area follows the theme. Paper at 74% over aubergine keeps secondary text well above 4.5:1. */
-const SIDE = {
-  "--side-ground": "var(--ink-aubergine)",
-  "--side-ink": "var(--ink-paper)",
-  "--side-muted": "color-mix(in srgb, var(--ink-paper) 74%, var(--ink-aubergine))",
-  "--side-line": "color-mix(in srgb, var(--ink-paper) 22%, var(--ink-aubergine))",
-  "--side-hover": "color-mix(in srgb, var(--ink-paper) 8%, var(--ink-aubergine))",
-  "--side-active": "color-mix(in srgb, var(--ink-paper) 15%, var(--ink-aubergine))",
-  "--side-current": "var(--ink-butter)",
-  "--side-drip": "var(--ink-pink)",
-  "--side-focus": "var(--ink-butter)",
-  "--side-scrim": "color-mix(in srgb, var(--ink-aubergine) 60%, transparent)",
-} as const;
+/** The dark sidebar ground: aubergine at 55% over black, one step below the night ground (#26112F), so in dark the
+ *  sidebar sits below the page and the page below the cards. */
+export const SIDE_NIGHT = "#1E0F26";
+
+/** The sidebar is chrome: an aubergine ground and paper ink in both states, so the brand lives there while the work
+ *  area follows the theme. Every tint is mixed into the ground it sits on. Paper at 74% keeps secondary text well
+ *  above 4.5:1; paper at 45% gives a control border >= 3:1. */
+function side(ground: string) {
+  return {
+    "--side-ground": ground,
+    "--side-ink": "var(--ink-paper)",
+    "--side-muted": `color-mix(in srgb, var(--ink-paper) 74%, ${ground})`,
+    "--side-line": `color-mix(in srgb, var(--ink-paper) 22%, ${ground})`,
+    "--side-control": `color-mix(in srgb, var(--ink-paper) 45%, ${ground})`,
+    "--side-hover": `color-mix(in srgb, var(--ink-paper) 8%, ${ground})`,
+    "--side-active": `color-mix(in srgb, var(--ink-paper) 15%, ${ground})`,
+    "--side-current": "var(--ink-butter)",
+    "--side-drip": "var(--ink-pink)",
+    "--side-focus": "var(--ink-butter)",
+    "--side-scrim": `color-mix(in srgb, ${ground} 60%, transparent)`,
+  } as const;
+}
 
 export const SHELL_LIGHT: ShellBinding = {
   ...INKS,
-  ...SIDE,
+  ...side("var(--ink-aubergine)"),
   "--print-edge": "var(--ink-aubergine)",
   "--misprint": "color-mix(in srgb, var(--ink-pink) 70%, transparent)",
   "--grain": grain(INK.aubergine, "1.25"),
@@ -94,11 +106,13 @@ export const SHELL_LIGHT: ShellBinding = {
   "--coil-ink": "color-mix(in srgb, var(--ink-butter) 84%, var(--ink-aubergine))",
   "--coil-width": "3",
   "--num-shadow": "var(--ink-aubergine)",
+  "--hero-shadow": "var(--ink-pink)",
+  "--hero-filter": "none",
 };
 
 export const SHELL_DARK: ShellBinding = {
   ...INKS,
-  ...SIDE,
+  ...side(SIDE_NIGHT),
   "--print-edge": "var(--ink-paper)",
   "--misprint": "color-mix(in srgb, var(--ink-pink) 80%, transparent)",
   "--grain": grain(INK.paper, "1.2"),
@@ -106,6 +120,8 @@ export const SHELL_DARK: ShellBinding = {
   "--coil-ink": "var(--ink-butter)",
   "--coil-width": "3.5",
   "--num-shadow": "var(--ink-pink)",
+  "--hero-shadow": "color-mix(in srgb, var(--ink-pink) 45%, transparent)",
+  "--hero-filter": "brightness(.86) saturate(.92)",
 };
 
 /** Bindings that are not CSS: which cut of the wordmark reads on the ground (Wordmark.tsx picks by this, not by mode). */

@@ -30,9 +30,9 @@ export const BRAND_LIGHT: ThemeBinding = {
   "--accent": INK.aubergine,
   "--accent-fg": INK.butter,
   "--focus": "#E0247F",
-  "--warn-bg": INK.butter,
+  "--warn-bg": "#FFF2C1", // pale butter (35% butter in paper): a problem, not the decoration yellow
   "--warn-fg": INK.aubergine,
-  "--note-bg": "#FFE4F1",
+  "--note-bg": "#F3EBE6", // a neutral paper tint (6% ink in paper): pink means focus and cloud only
   "--chip-device": "#11694A",
   "--chip-cloud": "#B0145F",
   "--chip-agent": "#2F45B8", // a blue of its own, far in hue from the device green and the cloud pink
@@ -43,7 +43,7 @@ export const BRAND_LIGHT: ThemeBinding = {
 
 export const BRAND_DARK: ThemeBinding = {
   "--bg": INK.night,
-  "--card": INK.aubergine,
+  "--card": "#44275A", // lifted off the night ground (sidebar < page < card)
   "--fg": INK.paper,
   "--muted": "#D8C6E0",
   "--line": "#8F729D",

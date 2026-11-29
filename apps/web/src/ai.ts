@@ -193,7 +193,9 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
     await fake.fakeDelay(globalThis.location?.search);
     const r = fake.fakeRun(task, devContext, new URLSearchParams(globalThis.location?.search ?? "").get("aifail"));
     if (opts.onText) await fake.fakeStream(r, opts.onText);
-    return { data: r as T, source: opts.place === "cloud" ? "in_cloud" : "on_device", ms: Math.round(performance.now() - started), reason: "Fake AI (dev only)" };
+    const source: InferenceSource = opts.place === "cloud" ? "in_cloud" : "on_device";
+    const cause = opts.place === "cloud" ? CONSENTED_CLOUD_REASON : causeOf(source, engine.route(task).mode, await localModelState({ image }));
+    return { data: r as T, source, ms: Math.round(performance.now() - started), reason: `${cause ?? engine.route(task).reason} (Fake AI, dev only)` };
   }
 
   const services = await getFirebase();
@@ -261,7 +263,36 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
     ? await streamText(() => model.generateContentStream(request), opts.onText)
     : await withRetry(() => model.generateContent(request)).then((r) => ({ text: r.response.text(), inferenceSource: r.response.inferenceSource }));
   const data = (schema ? JSON.parse(stripFence(text)) : text) as T;
-  return { data, source: sourceOf(inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: opts.place === "cloud" ? CONSENTED_CLOUD_REASON : decision.reason };
+  const source = sourceOf(inferenceSource, decision, mode);
+  // Why it ran THERE, this time (the chip's reason), when the router could have placed it either way. Read after the
+  // run, on this device only: the model state is never part of a prompt.
+  const cause = opts.place === "cloud" ? CONSENTED_CLOUD_REASON
+    : causeOf(source, mode, source === "in_cloud" && mode === "prefer_on_device" ? await localModelState({ image }) : "available");
+  return { data, source, ms: Math.round(performance.now() - started), reason: cause ?? decision.reason };
+}
+
+/**
+ * The source chip's reason for one run: the CAUSE of where it ran ("Ran in the cloud: the model on this device is not
+ * downloaded yet"), not the routing policy. Only for a task the router could place either way (prefer_on_device,
+ * prefer_in_cloud); a pinned task keeps the Sieve's own sentence, which already is its cause (null here).
+ */
+export function causeOf(source: InferenceSource, mode: string, model: LocalModelState): string | null {
+  if (mode === "prefer_on_device") {
+    if (source === "on_device") return "Ran on this device. Nothing was sent.";
+    if (source !== "in_cloud") return null;
+    const why: Record<LocalModelState, string> = {
+      unavailable: "this browser has no built-in model",
+      downloadable: "the model on this device is not downloaded yet",
+      downloading: "the model on this device is still downloading",
+      available: "the model on this device could not do this task",
+    };
+    return `Ran in the cloud: ${why[model]}. The page text was sent, not your own details.`;
+  }
+  if (mode === "prefer_in_cloud") {
+    if (source === "in_cloud") return "Ran in the cloud, as this copy of Distill is set to. The page text was sent, not your own details.";
+    if (source === "on_device") return "Ran on this device: the cloud was not available. Nothing was sent.";
+  }
+  return null;
 }
 
 type StreamStart = () => Promise<{

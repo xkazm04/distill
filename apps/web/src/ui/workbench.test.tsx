@@ -278,7 +278,7 @@ describe("pointing at the source in the original", () => {
 describe("one way to the original", () => {
   it("Fill a form has no original button of its own in its toolbar", async () => {
     await mount(new PaneHost(), "wayfill");
-    expect(el.querySelector(".wayfill .ws-toolbar button")).toBeNull();
+    expect(el.querySelector(".wayfill .ws-toolbar button:not([data-testid=source-chip])")).toBeNull();
     expect(button("Show original form")).toBeUndefined();
   });
 

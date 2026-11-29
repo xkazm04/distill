@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { BRAND_DARK, BRAND_LIGHT, INK } from "../ui/theme/brand";
 import { ROLES } from "../ui/theme/roles";
-import { grain, SHELL_LIGHT, SHELL_TOKENS } from "./shell";
+import { grain, SHELL_DARK, SHELL_LIGHT, SHELL_TOKENS, SIDE_NIGHT } from "./shell";
 import { BINDINGS, readPref, resolveMode, stampTheme, THEME_KEY } from "./theme";
 
 describe("resolveMode", () => {
@@ -67,11 +67,15 @@ describe("brand.css", () => {
   it("never branches on which theme is active", () => {
     expect(css).not.toMatch(/data-theme|prefers-color-scheme/);
   });
-  it("uses only names some layer binds: a role, a shell token, the shared motion tokens or the stagger index", () => {
+  it("uses only names some layer binds: a role, a shell token, the shared motion and design-system tokens or the stagger index", () => {
     const motion = new Set([...shared.matchAll(/^\s*(--(?:dur|ease|motion)-[\w-]+)\s*:/gm)].map((m) => m[1] as string));
     expect([...css.matchAll(/^\s*(--(?:dur|ease|motion)-[\w-]+)\s*:/gm)]).toEqual([]); // one source: never redefined here
     expect(motion.size).toBeGreaterThan(0);
-    const bound = new Set<string>([...ROLES, ...SHELL_TOKENS, ...motion, "--i"]);
+    // The design system (type, spacing, radius, control heights, derived surfaces) is declared in the shared :root.
+    const system = new Set([...shared.matchAll(/^\s*(--(?:text|space|radius|control|hairline|line-strong|surface|skeleton|scrim|shadow)[\w-]*)\s*:/gm)].map((m) => m[1] as string));
+    expect(system.has("--text-md") && system.has("--space-4") && system.has("--radius-md") && system.has("--hairline")).toBe(true);
+    expect([...css.matchAll(/^\s*(--(?:text|space|radius)-[\w-]+)\s*:/gm)]).toEqual([]); // never redefined here
+    const bound = new Set<string>([...ROLES, ...SHELL_TOKENS, ...motion, ...system, "--i"]);
     const used = [...new Set([...css.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] as string))];
     expect(used.length).toBeGreaterThan(10);
     expect(used.filter((v) => !bound.has(v))).toEqual([]);
@@ -106,7 +110,18 @@ describe("sidebar buttons", () => {
     expect(SHELL_LIGHT["--side-ink"]).toBe("var(--ink-paper)");
     expect(SHELL_LIGHT["--side-ground"]).toBe("var(--ink-aubergine)");
     expect(contrast(INK.paper, INK.aubergine)).toBeGreaterThanOrEqual(4.5);
-    expect(shared).toMatch(/\.ws-side \.btn:not\(\.btn-primary, \.btn-link\)\s*\{[^}]*color:\s*var\(--sb-fg\)/);
+    expect(shared).toMatch(/\.ws-side \.btn:not\(\.btn-primary, \.btn-quiet\)\s*\{[^}]*color:\s*var\(--sb-fg\)/);
+  });
+  it("in dark, the levels read sidebar < page < card (U-27)", () => {
+    expect(SHELL_DARK["--side-ground"]).toBe(SIDE_NIGHT);
+    expect(lum(SIDE_NIGHT)).toBeLessThan(lum(BRAND_DARK["--bg"]));
+    expect(lum(BRAND_DARK["--bg"])).toBeLessThan(lum(BRAND_DARK["--card"]));
+    expect(contrast(BRAND_DARK["--card"], BRAND_DARK["--bg"])).toBeGreaterThanOrEqual(1.35);
+    expect(contrast(INK.paper, SIDE_NIGHT)).toBeGreaterThanOrEqual(4.5);
+    // Every sidebar tint is mixed into the ground it sits on, never into the light state's aubergine.
+    for (const t of ["--side-muted", "--side-line", "--side-control", "--side-hover", "--side-active"] as const) {
+      expect(SHELL_DARK[t]).toContain(SIDE_NIGHT);
+    }
   });
 });
 

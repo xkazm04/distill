@@ -1,6 +1,8 @@
 // Fails when the web app or the caption strip (apps/extension/src/caption/frame) holds a raw colour literal (hex, rgb(), hsl() and the other colour functions) outside the
 // theme binding files. Colours go through names: a theme role (apps/web/src/ui/theme/roles.ts, bound by
 // ui/theme/brand.ts) or a shell token (apps/web/src/brand/shell.ts). Runs in `npm run check`.
+// It also fails on a font-size or border-radius number in a scoped stylesheet (see "Shape" below): type sizes and
+// corner radii are design-system tokens (apps/web/src/ui/styles.css :root).
 //
 // Allowed, and printed on every run so they stay countable:
 //   - THEME_FILES: the files that BIND values. A literal there is the authority, not a violation.
@@ -65,8 +67,69 @@ KNOWN.forEach((k, i) => {
   if (!knownSeen.has(i)) { console.error(`check-tokens: KNOWN ${k.literal} is no longer in ${k.file} - delete the entry`); bad++; }
 });
 
+// ---- Shape: type sizes and corner radii (U-20, U-22) -------------------------------------------------------------
+// In a scoped stylesheet a font-size or a border-radius is a design-system token, never a number. The tokens are
+// declared once, as custom properties (the token blocks: e.g. `--text-md: .9375rem` in the :root of
+// apps/web/src/ui/styles.css); declaring a custom property is never a finding, using a number for the property is.
+//   font-size      var(<text token>) | inherit | 100% (the root)
+//   border-radius  every part var(<radius token>) | 0 | N% | inherit (50% for dots, the drip's drop)
+//   font           (the shorthand) holds no size: write `font: inherit` and set font-size from a token
+// Each surface is its own scope with its own files and token names, so a surface with its own kit adds a block below.
+const SHAPE_SCOPES = [
+  {
+    name: "web",
+    files: files.filter((f) => f.startsWith(`${ROOT}/`) && f.endsWith(".css")),
+    text: /^var\(--text-[\w-]+\)$/,
+    radius: /^var\(--radius(?:-[\w-]+)?\)$/,
+    must: ["apps/web/src/ui/styles.css", "apps/web/src/brand/brand.css"],
+  },
+  // ---- extension scopes: owned by the extension build (caption strip kit, side panel). Add a block here, e.g.
+  // { name: "extension", files: files.filter(...), text: /^var\(--(?:text|k-fs)-[\w-]+\)$/, radius: /^var\(--(?:radius|k-r)[\w-]*\)$/, must: [...] },
+];
+
+const DECL = /(?<![\w-])(font-size|font|border(?:-(?:top|bottom)-(?:left|right)|-(?:start|end)-(?:start|end))?-radius)\s*:\s*([^;{}]+)/g;
+const LENGTH = /\d(?:\.\d+)?(?:px|rem|em|ex|ch|pt|%|vw|vh)\b|\d\s*\/\s*[\d.]/;
+
+/** The shape findings in one stylesheet's text: [{ line, prop, value }]. Comments are blanked (lines kept). */
+export function shapeFindings(text, scope) {
+  const src = text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const out = [];
+  for (const m of src.matchAll(DECL)) {
+    const prop = m[1];
+    const value = m[2].replace(/!important/, "").trim();
+    let ok;
+    if (prop === "font-size") ok = value === "inherit" || value === "100%" || scope.text.test(value);
+    else if (prop === "font") ok = !LENGTH.test(value.replace(/var\([^)]*\)/g, ""));
+    else ok = value === "inherit" || value.split(/\s+(?![^(]*\))/).every((p) => p === "0" || /^\d+(?:\.\d+)?%$/.test(p) || scope.radius.test(p));
+    if (!ok) out.push({ line: src.slice(0, m.index).split("\n").length, prop, value });
+  }
+  return out;
+}
+
+// The shape gate proves it is armed too.
+const WEB = SHAPE_SCOPES[0];
+const SHAPE_CATCH = [".a { font-size: .9rem; }", ".a { font-size: 14px }", ".a { border-radius: .6rem; }", ".a { border-radius: 0 4px 4px 0; }",
+  ".a { font: 600 .72rem/1.15rem var(--font-body); }", ".a { border-top-left-radius: 3px; }", ".a { font-size: var(--k-fs-2); }"];
+const SHAPE_PASS = [".a { font-size: var(--text-sm); }", ".a { border-radius: var(--radius-md); }", ".a { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }",
+  ".a { border-radius: 50%; }", ".a { font: inherit; }", ":root { --text-md: .9375rem; --radius-sm: 6px; --font-body: x; }", "html { font-size: 100%; }",
+  ".a { border-radius: var(--radius); }", "/* font-size: 12px */"];
+for (const s of SHAPE_CATCH) if (!shapeFindings(s, WEB).length) { console.error(`check-tokens: shape self-test missed ${s}`); process.exit(1); }
+for (const s of SHAPE_PASS) if (shapeFindings(s, WEB).length) { console.error(`check-tokens: shape self-test flagged ${s}`); process.exit(1); }
+
+let shapeFiles = 0;
+for (const scope of SHAPE_SCOPES) {
+  for (const f of scope.must) if (!scope.files.includes(f)) { console.error(`check-tokens: ${scope.name} shape scope did not scan ${f}`); bad++; }
+  for (const f of scope.files) {
+    shapeFiles++;
+    for (const x of shapeFindings(readFileSync(f, "utf8"), scope)) {
+      console.error(`${f}:${x.line}: ${x.prop}: ${x.value} - use a design-system token (var(--text-*) / var(--radius*), ${scope.name} scope)`);
+      bad++;
+    }
+  }
+}
+
 if (bad) { console.error(`check-tokens: ${bad} finding(s)`); process.exit(1); }
 console.log(`check-tokens: clean (${files.length} files; ${THEME_FILES.length} theme files hold the literals; ` +
-  `${KNOWN.length} known, ${suppressed.length} suppressed)`);
+  `${KNOWN.length} known, ${suppressed.length} suppressed; type sizes and radii are tokens in ${shapeFiles} stylesheets)`);
 for (const k of KNOWN) console.log(`  known: ${k.file} ${k.literal} - ${k.reason}`);
 for (const s of suppressed) console.log(`  suppressed: ${s}`);

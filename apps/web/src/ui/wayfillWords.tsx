@@ -91,7 +91,7 @@ export function FieldMeaning({ structure, field, readerLang, words }: {
   return (
     <div className="wf-meaning" data-testid="meaning" data-field={field.fieldId}>
       {(!meaning || meaning.status === "none") && (
-        <button type="button" className="btn btn-small btn-link" onClick={() => void ask()} data-testid="meaning-ask">What does this mean?</button>
+        <button type="button" className="btn btn-sm btn-quiet" onClick={() => void ask()} data-testid="meaning-ask">What does this mean?</button>
       )}
       {meaning?.status === "busy" && <small className="muted" role="status">Explaining "{term}"...</small>}
       {meaning?.status === "none" && (
@@ -107,7 +107,7 @@ export function FieldMeaning({ structure, field, readerLang, words }: {
               ? <p className="muted" data-testid="meaning-saved">In your form words.</p>
               : (
                 <p>
-                  <button type="button" className="btn btn-small" disabled={saved === "busy"} onClick={() => void save(meaning.text)} data-testid="meaning-save">Save to my form words</button>
+                  <button type="button" className="btn btn-sm" disabled={saved === "busy"} onClick={() => void save(meaning.text)} data-testid="meaning-save">Save to my form words</button>
                   {" "}<small className="muted">Saves this label and its explanation to your account. Never your answers.</small>
                   {saved === "failed" && <small className="muted" role="alert" data-testid="meaning-save-failed"> Could not save it this time.</small>}
                 </p>

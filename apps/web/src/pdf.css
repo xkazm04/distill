@@ -8,5 +8,5 @@
 /* A page renders as a viewer renders it: on the system canvas, in its own light scheme. */
 .pdf-page { position: relative; flex: none; background: Canvas; color-scheme: light; box-shadow: 0 0 0 1px var(--line); }
 .pdf-page canvas { display: block; }
-.pdf-mark { position: absolute; outline: 2px solid; outline-offset: 1px; border-radius: 2px; pointer-events: none; }
+.pdf-mark { position: absolute; outline: 2px solid; outline-offset: 1px; border-radius: var(--radius-sm); pointer-events: none; }
 .pdf-located { outline-width: 3px; outline-offset: 2px; }

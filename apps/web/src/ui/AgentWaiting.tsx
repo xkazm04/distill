@@ -14,8 +14,8 @@ export function AgentWaiting({ queue = agentQueue }: { queue?: AgentQueue }) {
           <p className="agent-waiting-h"><span className="sk agent-waiting-dot" aria-hidden="true" />Waiting for your agent...</p>
           <p className="muted">It was asked to {taskWords(t.task)}. In Claude Code or agy, ask it to do Distill's tasks.</p>
           <div className="nav">
-            <button type="button" className="btn btn-small" onClick={() => queue.cancel(t.taskId)}>Cancel</button>
-            <button type="button" className="btn btn-small" onClick={() => queue.useDistill(t.taskId)} data-testid="agent-use-distill">Use Distill's AI instead</button>
+            <button type="button" className="btn btn-sm" onClick={() => queue.cancel(t.taskId)}>Cancel</button>
+            <button type="button" className="btn btn-sm" onClick={() => queue.useDistill(t.taskId)} data-testid="agent-use-distill">Use Distill's AI instead</button>
           </div>
         </div>
       ))}

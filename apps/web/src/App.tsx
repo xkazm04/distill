@@ -149,7 +149,7 @@ function Page({ route }: { route: WorkRoute }) {
   if (!host) {
     return (
       <main className="work">
-        <p className="topbar"><a href="#/"><span aria-hidden="true">←</span>Home</a></p>
+        <p className="topbar"><a href="#/"><span aria-hidden="true">‹</span> Home</a></p>
         {error ? <p className="notice notice-warn" role="alert">{error}</p> : <p role="status">Opening the page...</p>}
       </main>
     );

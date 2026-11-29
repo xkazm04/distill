@@ -174,7 +174,7 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
         {nothing && (
           <p className="notice" role="status" data-testid="simplify-nothing">
             Could not simplify this time. Showing the page as written.{" "}
-            <button type="button" className="btn btn-small" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+            <button type="button" className="btn btn-sm" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           </p>
         )}
 

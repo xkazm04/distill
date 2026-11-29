@@ -129,7 +129,7 @@ export function UpdateNotice() {
       )}
       <p className="muted update-version">
         Distill {manifest.version}.{" "}
-        {!release && <button type="button" className="btn btn-link" onClick={() => { setCheckNote("Checking..."); void check(true); }}>Check for a new version</button>}
+        {!release && <button type="button" className="btn btn-quiet" onClick={() => { setCheckNote("Checking..."); void check(true); }}>Check for a new version</button>}
         {checkNote && <span role="status"> {checkNote}</span>}
       </p>
     </footer>

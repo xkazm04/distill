@@ -167,7 +167,7 @@ export function LetterView({ file, readerLang = loadLocalSettings().readerLang, 
 
   return (
     <main className="work letter" data-testid="letter-view">
-      <p className="topbar"><button type="button" className="letter-back" onClick={onBack}><span aria-hidden="true">←</span>Back</button></p>
+      <p className="topbar"><button type="button" className="back-link" onClick={onBack}><span aria-hidden="true">‹</span> Back</button></p>
       <h1>Your letter</h1>
       <div className="letter-grid">
         <figure className="letter-photo">
@@ -213,7 +213,7 @@ function Result({ phase, streamed, model, onRead, onConsent, onBack, onAnother }
           <p>This device can read the photo with its own AI once the model is downloaded. The photo then stays on this device.</p>
           <ModelCard model={model} />
           {cloudPossible() && (
-            <p><button type="button" className="btn btn-link" onClick={onConsent} data-testid="letter-cloud-instead">Or send this photo to the cloud</button></p>
+            <p><button type="button" className="btn btn-quiet" onClick={onConsent} data-testid="letter-cloud-instead">Or send this photo to the cloud</button></p>
           )}
         </div>
       );
