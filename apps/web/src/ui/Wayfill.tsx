@@ -15,6 +15,7 @@ import { SourceChip, type AiMeta } from "./chips";
 import { WizardSkeleton } from "./loading";
 import { formProblemOf, type FormProblem, type PageHost } from "./host";
 import type { LocalModel } from "./useLocalModel";
+import { FieldMeaning, MyFormWords, useFormWords } from "./wayfillWords";
 
 const CHECK_SCHEMA = { type: "object", properties: { ok: { type: "boolean" }, message: { type: "string" } }, required: ["ok", "message"] };
 
@@ -124,8 +125,8 @@ type Translated =
   | { status: "done"; text: string; translated: string; back: string; meta: AiMeta }
   | { status: "failed"; text: string; reason: string };
 
-/** An explanation of a page's error, or the plain words for why there is none. */
-type Explained = { text: string; meta: AiMeta } | { failed: string };
+/** An explanation of a page's error, the text so far while it streams in, or the plain words for why there is none. */
+type Explained = { text: string; meta: AiMeta } | { failed: string } | { growing: string };
 
 /** One error the page shows: its own words (in the page's language), then the explanation in the reader's language
  *  with where it ran, or the sentence that says why there is none. Screen only: never stored, never sent. */
@@ -139,6 +140,9 @@ function PageError({ text, lang, explained, note, testId, fieldId }: {
       </p>
       {explained && "text" in explained ? (
         <p data-testid="error-explained">{explained.text} <SourceChip meta={explained.meta} /></p>
+      ) : explained && "growing" in explained ? (
+        // Streamed in on this device: plain text as it grows; the finished answer replaces it with where it ran.
+        <p className="muted" aria-busy="true" data-testid="error-growing">{explained.growing}</p>
       ) : (
         <p className="muted" data-testid="error-note">{explained && "failed" in explained ? explained.failed : note}</p>
       )}
@@ -369,6 +373,12 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
   const [remember, setRemember] = useState(false);
   const [profile, setProfile] = useState<FormValues>(() => loadProfile());
   const [aid, setAid] = useState<Record<string, { text: string; meta: AiMeta }>>({});
+  /** fieldId -> a suggestion's text so far while it streams in on this device (screen only, replaced by the answer). */
+  const [growing, setGrowing] = useState<Record<string, string>>({});
+  /** The suggestions running now, so a late streamed piece never shows after the answer. */
+  const suggesting = useRef(new Set<string>());
+  /** "My form words": labels and their explanations this person saved (hidden without Firestore and a signed-in uid). */
+  const formWords = useFormWords();
   /** fieldId -> the answer carried over from the previous page of this form (noted on screen until it is changed). */
   const [carried, setCarried] = useState<FormValues>({});
   /** fieldId -> the answer proposed from the saved papers (noted on screen until it is changed). */
@@ -546,7 +556,12 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
       void (async () => {
         try {
           const prompt = await engine.prompts.explainError(structure, w.fieldId, w.text, readerLang);
-          const r = await run<string>("explainError", prompt, null, { structure, fieldId: w.fieldId, value: w.text });
+          // Streamed: the text so far shows as it grows, until the finished answer (or a failure) replaces it.
+          const onText = (soFar: string) => setExplained((x) => {
+            const cur = x[w.key];
+            return cur && !("growing" in cur) ? x : { ...x, [w.key]: { growing: soFar } };
+          });
+          const r = await run<string>("explainError", prompt, null, { structure, fieldId: w.fieldId, value: w.text }, { onText });
           const text = String(r.data).trim();
           setExplained((x) => ({ ...x, [w.key]: text ? { text, meta: { source: r.source, reason: r.reason, ms: r.ms } } : { failed: "The explanation came back empty. This is the form's own message, as written." } }));
         } catch (e) {
@@ -795,16 +810,27 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
   const setAidFor = (id: string, text: string, meta: AiMeta) => setAid((a) => ({ ...a, [id]: { text, meta } }));
   const NOT_RUN: AiMeta = { source: "on_device", reason: "Did not run", ms: 0 };
 
+  const stopGrowing = (id: string) => {
+    suggesting.current.delete(id);
+    setGrowing((g) => { const { [id]: _gone, ...rest } = g; return rest; });
+  };
+
   async function suggest(f: FieldStructure) {
     if (!structure) return;
+    const id = f.fieldId;
+    suggesting.current.add(id);
     try {
-      const prompt = await engine.prompts.suggestValue(structure, f.fieldId, profile);
-      const r = await run<string>("suggestValue", prompt, null, { structure, fieldId: f.fieldId });
+      const prompt = await engine.prompts.suggestValue(structure, id, profile);
+      // Streamed: the text so far shows as plain text; the finished answer replaces it (and fills the answer).
+      const onText = (soFar: string) => { if (suggesting.current.has(id)) setGrowing((g) => ({ ...g, [id]: soFar })); };
+      const r = await run<string>("suggestValue", prompt, null, { structure, fieldId: id }, { onText });
+      stopGrowing(id);
       const raw = String(r.data).trim();
       const v = /^none.?$/i.test(raw) ? "" : raw;
       setAidFor(f.fieldId, v ? "Suggested from your saved answers. Please check it." : "No suggestion for this one.", { source: r.source, reason: r.reason, ms: r.ms });
       if (v) { pending.current.add(f.fieldId); setValues((x) => ({ ...x, [f.fieldId]: v })); }
     } catch (e) {
+      stopGrowing(id);
       setAidFor(f.fieldId, aiWords(e), NOT_RUN);
     }
   }
@@ -1031,6 +1057,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                         {f.label}{f.required && <span className="req"> (required)</span>}
                         <span className="wf-orig"> label on the form</span>
                       </label>
+                      {aiAvailable() && <FieldMeaning key={`${structure.fingerprint}\u0000${f.fieldId}\u0000${readerLang}`} structure={structure} field={f} readerLang={readerLang} words={formWords} />}
                       {carried[f.fieldId] !== undefined && carried[f.fieldId] === values[f.fieldId] && (
                         <small className="muted" data-testid="carried-over">Carried over from the previous page. Check it, then press Next.</small>
                       )}
@@ -1101,7 +1128,9 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                           ) : (
                             <small className="muted" data-testid="suggest-note">{modelNote(model.state)}</small>
                           )}
-                          {aid[f.fieldId] && <span role="status">{aid[f.fieldId]?.text} <SourceChip meta={aid[f.fieldId]!.meta} /></span>}
+                          {growing[f.fieldId] !== undefined
+                            ? <span className="muted" aria-busy="true" data-testid="suggest-growing">Suggesting: {growing[f.fieldId]}</span>
+                            : aid[f.fieldId] && <span role="status">{aid[f.fieldId]?.text} <SourceChip meta={aid[f.fieldId]!.meta} /></span>}
                         </div>
                       )}
                     </div>
@@ -1209,6 +1238,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
               <button type="button" className="btn btn-link" onClick={() => { clearProfile(); clearPapers(); setProfile({}); setPaperCount(0); }}>Delete them</button>
             </p>
           )}
+          <MyFormWords words={formWords} />
         </div>
       </div>
     </section>

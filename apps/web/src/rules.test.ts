@@ -44,7 +44,8 @@ describe("firestore.rules", () => {
   it("keeps the FormGuideDoc shape check and refuses a values key at every level", () => {
     for (const must of [
       "!('values' in request.resource.data)",
-      "request.resource.data.keys().hasOnly(['structure', 'wizard', 'updatedAt'])",
+      "request.resource.data.keys().hasOnly(['structure', 'wizard', 'updatedAt', 'promptVersion'])",
+      "(!('promptVersion' in request.resource.data) || shortString(request.resource.data.promptVersion, 32))",
       "request.resource.data.structure.keys().hasOnly(['fingerprint', 'url', 'lang', 'title', 'fields'])",
       "!('values' in request.resource.data.structure)",
       "request.resource.data.structure.fingerprint == fingerprint",

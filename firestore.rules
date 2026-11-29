@@ -46,8 +46,11 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && fingerprint.matches('^[0-9a-f]{64}$')
           && !('values' in request.resource.data)
-          && request.resource.data.keys().hasOnly(['structure', 'wizard', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['structure', 'wizard', 'updatedAt', 'promptVersion'])
           && shortString(request.resource.data.updatedAt, 40)
+          // Remote Config prompt_version the guide was built under (FormGuideDoc.promptVersion); optional, older
+          // guides have none.
+          && (!('promptVersion' in request.resource.data) || shortString(request.resource.data.promptVersion, 32))
           && request.resource.data.structure is map
           && request.resource.data.structure.keys().hasOnly(['fingerprint', 'url', 'lang', 'title', 'fields'])
           && !('values' in request.resource.data.structure)

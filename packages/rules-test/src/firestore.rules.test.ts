@@ -154,6 +154,16 @@ describe("users/{uid}/formGuides", () => {
     await assertFails(db.doc(guidePath(FP.toUpperCase())).set(guide(FP.toUpperCase())));
   });
 
+  it("takes the optional promptVersion (a short string) and still refuses unknown keys next to it", async () => {
+    const db = alice();
+    await assertSucceeds(db.doc(guidePath()).set({ ...guide(), promptVersion: "2" }));
+    await assertSucceeds(db.doc(guidePath()).set({ ...guide(), promptVersion: long(32) }));
+    await assertFails(db.doc(guidePath()).set({ ...guide(), promptVersion: long(33) }));
+    await assertFails(db.doc(guidePath()).set({ ...guide(), promptVersion: 2 }));
+    await assertFails(db.doc(guidePath()).set({ ...guide(), promptVersion: "2", extra: 1 }));
+    await assertFails(db.doc(guidePath()).set({ ...guide(), promptVersion: "2", values: { f1: "Alice" } }));
+  });
+
   it("refuses unknown keys and oversize documents", async () => {
     const db = alice();
     const field = guide().structure.fields[0];
