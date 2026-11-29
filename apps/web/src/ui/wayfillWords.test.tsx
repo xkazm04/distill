@@ -108,7 +108,7 @@ describe("What does this mean? on a form label", () => {
     expect(termId).toMatch(/^[0-9a-f]{64}$/);
     expect(doc).toEqual({ term: "Příjmení", plain: PLAIN, lang: "cs" });
     expect(JSON.stringify(saveGlossaryTerm.mock.calls)).not.toContain("Zqxwbrtnovska");
-    expect(q("meaning-saved")?.textContent).toBe("In your form words.");
+    expect(q("meaning-saved")?.textContent).toBe("Saved to your form words: only the label and its meaning, never your answers.");
 
     const list = q("form-words");
     expect(list?.querySelector("summary")?.textContent).toBe("My form words (2)");

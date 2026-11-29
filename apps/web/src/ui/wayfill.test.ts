@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldStructure, FormStructure } from "@distill/engine";
-import { basicFormat, basicWizard, cleanLabel, errorNote, originChip } from "./Wayfill";
+import { basicFormat, basicWizard, cleanLabel, errorNote, formatCaption, originChip, usefulFormat } from "./Wayfill";
 
 const field = (f: Partial<FieldStructure> & Pick<FieldStructure, "fieldId" | "label">): FieldStructure => ({ kind: "text", required: false, ...f });
 
@@ -61,5 +61,21 @@ describe("errorNote (a page's error with no explanation)", () => {
     expect(errorNote("downloading")).toMatch(/still downloading/);
     expect(errorNote("checking")).toMatch(/^Checking/);
     for (const s of ["unavailable", "downloadable", "downloading", "checking"] as const) expect(errorNote(s)).not.toMatch(/cloud/i);
+  });
+});
+
+describe("the format caption (display only; the door keeps the model's words)", () => {
+  it("drops a format that says nothing, and the format that only repeats the example", () => {
+    for (const generic of ["Text", "text.", "String", "any", "Free text", "Number"]) expect(usefulFormat({ expectedFormat: generic }), generic).toBeUndefined();
+    expect(usefulFormat({ expectedFormat: "123456/7890", example: "123456/7890" })).toBeUndefined();
+    expect(usefulFormat({ expectedFormat: "DD.MM.YYYY" })).toBe("DD.MM.YYYY");
+  });
+
+  it("says format and example as one line", () => {
+    expect(formatCaption({ expectedFormat: "DD.MM.YYYY", example: "01.02.1990" })).toBe("DD.MM.YYYY, e.g. 01.02.1990");
+    expect(formatCaption({ expectedFormat: "Text", example: "Olena" })).toBe("e.g. Olena");
+    expect(formatCaption({ expectedFormat: "123456/7890", example: "123456/7890" })).toBe("e.g. 123456/7890");
+    expect(formatCaption({ expectedFormat: "Text" })).toBeUndefined();
+    expect(formatCaption({})).toBeUndefined();
   });
 });

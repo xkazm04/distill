@@ -23,9 +23,9 @@ test("article: the panel reads the page", async ({ distill }) => {
   const panel = await distill.openPanel(tab.id);
 
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText(ARTICLE_TITLE);
-  const count = panel.locator(".ws-blocks");
-  await expect(count).toHaveText(/^\d+ blocks read$/);
-  expect(Number((await count.textContent())?.split(" ")[0])).toBeGreaterThan(3);
+  // The page's name once, in the top bar (the header row folds away at the panel's width); no "blocks" jargon.
+  await expect(panel.locator(".ws-mtitle")).toHaveText(ARTICLE_TITLE);
+  await expect(panel.locator(".ws-head")).not.toContainText("blocks");
 
   // Read is the first view: the page's own text, without the cookie banner, the menu or the advert.
   await expect(view(panel, /^Read/)).toHaveAttribute("aria-selected", "true");
@@ -34,6 +34,7 @@ test("article: the panel reads the page", async ({ distill }) => {
   await expect(reading).toContainText("Route 14 runs every 10 minutes");
   await expect(reading).not.toContainText("Win a free holiday");
   await expect(reading).not.toContainText("We use cookies");
+  expect(await reading.locator("[data-block]").count()).toBeGreaterThan(3);
 
   // No AI here: the not-configured notice, and the text as written.
   await expect(panel.getByTestId("not-configured")).toBeVisible();
@@ -47,7 +48,7 @@ test("form: the no-AI guide fills the real tab", async ({ distill }) => {
 
   await pick(panel, /^Fill a form/);
   await expect(panel.getByTestId("origin-chip")).toHaveText("No AI used");
-  await expect(panel.getByTestId("wf-answered")).toHaveText(/^0 of \d+ answered$/);
+  await expect(panel.getByTestId("wf-answered")).toHaveText("0 answered");
   // The basic guide uses the form's own (Czech) labels.
   await expect(step(panel).locator("label").first()).toContainText("Jméno");
 
@@ -60,7 +61,7 @@ test("form: the no-AI guide fills the real tab", async ({ distill }) => {
   await expect(jmeno).toHaveAttribute("data-distill-mark", /.*/);
   const outline = await jmeno.evaluate((el) => { const c = getComputedStyle(el); return `${c.outlineStyle} ${c.outlineWidth}`; });
   expect(outline).toBe("solid 3px");
-  await expect(panel.getByTestId("wf-answered")).toHaveText(/^1 of \d+ answered$/);
+  await expect(panel.getByTestId("wf-answered")).toHaveText("1 answered");
 
   // Step 2 is the surname. Type it, go Back, then Next: both answers are kept.
   await expect(step(panel).locator("label").first()).toContainText("Příjmení");
@@ -87,7 +88,7 @@ test("framed form: the guide reads and fills a form in a same-origin frame", asy
   const jmeno = tab.page.frameLocator("#frame").locator("#jmeno");
   await expect(jmeno).toHaveValue("Jana");
   await expect(jmeno).toHaveAttribute("data-distill-mark", /.*/);
-  await expect(panel.getByTestId("wf-answered")).toHaveText(/^1 of \d+ answered$/);
+  await expect(panel.getByTestId("wf-answered")).toHaveText("1 answered");
 });
 
 test("pricing: New layout falls back to the focus view without AI", async ({ distill }) => {
@@ -115,7 +116,7 @@ test("tab switch: the panel follows the active tab", async ({ distill }) => {
   distill.tab = form.page;
   await distill.activate(form.id);
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText(FORM_TITLE);
-  await expect(view(panel, /^Fill a form/)).toContainText("A form is on this page");
+  await expect(panel.getByTestId("read-form-cta")).toContainText("This page has a form.");
 
   await distill.activate(article.id);
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText(ARTICLE_TITLE);
@@ -209,7 +210,7 @@ test("guide kept: a reload of the tab keeps the step and puts the answers back",
   await tab.page.reload();
   await expect(panel.getByTestId("wf-restored")).toBeVisible();
   await expect(step(panel).locator("label").first()).toContainText("Příjmení");
-  await expect(panel.getByTestId("wf-answered")).toHaveText(/^1 of \d+ answered$/);
+  await expect(panel.getByTestId("wf-answered")).toHaveText("1 answered");
   await expect(tab.page.locator("#jmeno")).toHaveValue("Jana"); // written into the reloaded form again
 });
 
@@ -310,7 +311,10 @@ test("library guide: the guided demo form at its demo address gets the example g
   await expect(panel.getByTestId("origin-chip")).toHaveCount(0);
   // The real page reads exactly as the guide was written for it (in Chromium as in the authoring tool): no drift notice.
   await expect(panel.getByTestId("guide-changed")).toHaveCount(0);
-  await expect(panel.getByTestId("wf-answered")).toHaveText("0 of 6 answered");
+  await expect(panel.getByTestId("wf-answered")).toHaveText("0 answered");
+  // At the panel's 420px the first answer is in reach: the first input sits at y <= 400 (U-62), AI-off notice and all.
+  const first = await step(panel).locator("input").first().boundingBox();
+  expect(first?.y ?? Infinity).toBeLessThanOrEqual(400);
 
   // Step 1 is the guide's: name and address together, still under the form's own Czech labels, and it rests on the
   // form's own words, quoted in Czech.

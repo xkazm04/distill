@@ -52,66 +52,101 @@ export function useFormWords() {
 
 export type FormWords = ReturnType<typeof useFormWords>;
 
-/** "What does this mean?" for one field's label on the form, its explanation with where it ran, and Save. */
-export function FieldMeaning({ structure, field, readerLang, words }: {
-  structure: FormStructure; field: FieldStructure; readerLang: string; words: FormWords;
-}) {
-  const [meaning, setMeaning] = useState<Meaning | null>(null);
-  const [saved, setSaved] = useState<"no" | "busy" | "yes" | "failed">("no");
-  const lang = structure.lang;
-  const term = glossaryTerm(field.label);
-  const already = words.words.some((w) => same(w, term, lang));
+type SaveState = "no" | "busy" | "yes" | "failed";
 
-  async function ask() {
-    setMeaning({ status: "busy" });
-    setSaved("no");
+/** "What does this mean?" for the labels of one form: the explanation of each label asked (by fieldId) and whether it
+ *  was saved. Asked from the label row (MeaningAsk), shown under the step's fields (MeaningBody). A new form or reader
+ *  language starts empty. */
+export function useMeanings(structure: FormStructure | null, readerLang: string, words: FormWords) {
+  const [meanings, setMeanings] = useState<Record<string, Meaning>>({});
+  const [saved, setSaved] = useState<Record<string, SaveState>>({});
+  const key = structure ? `${structure.fingerprint}\u0000${readerLang}` : "";
+  useEffect(() => { setMeanings({}); setSaved({}); }, [key]);
+  const lang = structure?.lang ?? "und";
+
+  const ask = useCallback(async (field: FieldStructure) => {
+    if (!structure) return;
+    const id = field.fieldId;
+    setMeanings((m) => ({ ...m, [id]: { status: "busy" } }));
+    setSaved((s) => ({ ...s, [id]: "no" }));
+    let next: Meaning;
     try {
       // The prompt carries the form's structure only (labels, kinds, options), never a value.
-      const prompt = await engine.prompts.explainField(structure, field.fieldId, readerLang);
-      const r = await run<unknown>("explainField", prompt, null, { structure, fieldId: field.fieldId, readerLang });
+      const prompt = await engine.prompts.explainField(structure, id, readerLang);
+      const r = await run<unknown>("explainField", prompt, null, { structure, fieldId: id, readerLang });
       const meta: AiMeta = { source: r.source, reason: r.reason, ms: r.ms };
       // The one door for this answer: plain text only, no markup or links, two sentences at most.
       const door = engine.parseExplanation(r.data);
-      setMeaning(door.kind === "explained"
+      next = door.kind === "explained"
         ? { status: "done", text: door.text, meta }
         : door.why === "invalid"
           ? { status: "none", why: "1 explanation left out: it was not plain text.", meta, leftOut: true }
-          : { status: "none", why: "No explanation came back this time.", meta });
+          : { status: "none", why: "No explanation came back this time.", meta };
     } catch (e) {
-      setMeaning({ status: "none", why: aiWords(e) });
+      next = { status: "none", why: aiWords(e) };
     }
-  }
+    setMeanings((m) => ({ ...m, [id]: next }));
+  }, [structure, readerLang]);
 
-  async function save(text: string) {
-    setSaved("busy");
-    setSaved((await words.save(field.label, text, lang)) ? "yes" : "failed");
-  }
+  const save = useCallback(async (field: FieldStructure, text: string) => {
+    const id = field.fieldId;
+    setSaved((s) => ({ ...s, [id]: "busy" }));
+    const ok = await words.save(field.label, text, lang);
+    setSaved((s) => ({ ...s, [id]: ok ? "yes" : "failed" }));
+  }, [words, lang]);
 
-  if (!term) return null;
+  return { meanings, saved, ask, save, words, lang };
+}
+
+export type Meanings = ReturnType<typeof useMeanings>;
+
+/** The 24px "?" at the end of a field's label row: asks what the label means. Gone while the explanation is on its way
+ *  or shown; back after a failure, to ask again. */
+export function MeaningAsk({ field, m }: { field: FieldStructure; m: Meanings }) {
+  const term = glossaryTerm(field.label);
+  const cur = m.meanings[field.fieldId];
+  if (!term || (cur && cur.status !== "none")) return null;
   return (
-    <div className="wf-meaning" data-testid="meaning" data-field={field.fieldId}>
-      {(!meaning || meaning.status === "none") && (
-        <button type="button" className="btn btn-sm btn-quiet" onClick={() => void ask()} data-testid="meaning-ask">What does this mean?</button>
-      )}
-      {meaning?.status === "busy" && <small className="muted" role="status">Explaining "{term}"...</small>}
-      {meaning?.status === "none" && (
+    <button type="button" className="wf-ask" onClick={() => void m.ask(field)} data-testid="meaning-ask"
+      aria-label={`What does ${term} mean?`} title="What does this mean?">
+      <span aria-hidden="true">?</span>
+    </button>
+  );
+}
+
+const SAVE_TITLE = "Saves this label and its explanation to your account. Never your answers.";
+
+/** A label's explanation, under the step's fields at their full width: the label, the plain words with where they were
+ *  made, and a quiet Save (what it saves is said on the button's title, and in words once it is saved). */
+export function MeaningBody({ field, m, formLang }: { field: FieldStructure; m: Meanings; formLang?: string }) {
+  const meaning = m.meanings[field.fieldId];
+  const term = glossaryTerm(field.label);
+  if (!meaning || !term) return null;
+  const saved = m.saved[field.fieldId] ?? "no";
+  const already = m.words.words.some((w) => same(w, term, m.lang));
+  return (
+    <div className="wf-meaning wide" data-testid="meaning" data-field={field.fieldId}>
+      {meaning.status === "busy" && <small className="muted" role="status">Explaining "{term}"...</small>}
+      {meaning.status === "none" && (
         <small className="muted" role="status" data-testid={meaning.leftOut ? "meaning-left-out" : "meaning-none"}>
           {meaning.why} {meaning.meta && <SourceChip meta={meaning.meta} />}
         </small>
       )}
-      {meaning?.status === "done" && (
+      {meaning.status === "done" && (
         <div className="notice" role="status">
-          <p><span data-testid="meaning-text">{meaning.text}</span> <SourceChip meta={meaning.meta} /></p>
-          {words.ready && (
-            saved === "yes" || (already && saved === "no")
-              ? <p className="muted" data-testid="meaning-saved">In your form words.</p>
-              : (
-                <p>
-                  <button type="button" className="btn btn-sm" disabled={saved === "busy"} onClick={() => void save(meaning.text)} data-testid="meaning-save">Save to my form words</button>
-                  {" "}<small className="muted">Saves this label and its explanation to your account. Never your answers.</small>
-                  {saved === "failed" && <small className="muted" role="alert" data-testid="meaning-save-failed"> Could not save it this time.</small>}
-                </p>
-              )
+          <p><strong lang={formLang}>{term}:</strong> <span data-testid="meaning-text">{meaning.text}</span> <SourceChip meta={meaning.meta} /></p>
+          {m.words.ready && (
+            saved === "yes"
+              ? <p className="muted" data-testid="meaning-saved">Saved to your form words: only the label and its meaning, never your answers.</p>
+              : already && saved === "no"
+                ? <p className="muted" data-testid="meaning-saved">In your form words.</p>
+                : (
+                  <p>
+                    <button type="button" className="btn btn-sm btn-quiet" disabled={saved === "busy"} onClick={() => void m.save(field, meaning.text)}
+                      title={SAVE_TITLE} data-testid="meaning-save">Save to my form words</button>
+                    {saved === "failed" && <small className="muted" role="alert" data-testid="meaning-save-failed"> Could not save it this time.</small>}
+                  </p>
+                )
           )}
         </div>
       )}
@@ -126,7 +161,7 @@ export function MyFormWords({ words }: { words: FormWords }) {
     <details className="wf-words" data-testid="form-words">
       <summary>My form words ({words.words.length})</summary>
       {words.words.length === 0 ? (
-        <p className="muted">Press "What does this mean?" next to a label on the form, then save the explanation. It is kept here for the next form.</p>
+        <p className="muted">Press "?" next to a label on the form, then save the explanation. It is kept here for the next form.</p>
       ) : (
         <dl>
           {words.words.map((w) => (

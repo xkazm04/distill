@@ -581,7 +581,7 @@ describe("the guide keeps its place (GuideStore)", () => {
     await show({ host: new FakeHost(), initialTab: "wayfill", guideStore: store });
     expect(q("wf-step")?.textContent).toContain("Step 2 of 2");
     expect(q("wf-restored")?.textContent).toContain("back in the form");
-    expect(q("wf-answered")?.textContent).toBe("1 of 2 answered"); // step 1's answer was written into the page again
+    expect(q("wf-answered")?.textContent).toBe("1 answered"); // step 1's answer was written into the page again
     await act(async () => { button("Back")!.click(); });
     expect(el.querySelector<HTMLInputElement>("#wf-jmeno")?.value).toBe("Jana");
   });

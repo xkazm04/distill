@@ -100,6 +100,54 @@ function memoryStore(): GuideStore {
 const TWO_TEXT = `<form><p><label for="jmeno">Jméno</label><input id="jmeno" required></p>
   <p><label for="pozn">Poznámka</label><input id="pozn"></p><p><label for="mesto">Město</label><input id="mesto"></p></form>`;
 
+describe("the step card: question, field, Next", () => {
+  const WIZ = {
+    steps: [
+      { stepId: "who", fieldIds: ["jmeno", "pozn"], question: "Name and note?", explanation: "Your name as in your passport.", expectedFormat: "Text", example: "Olena" },
+      { stepId: "mesto", fieldIds: ["mesto"], question: "Which town?", explanation: "", expectedFormat: "DD.MM.YYYY" },
+    ],
+  };
+
+  it("the question, then the fields under their form labels, then the help; no kicker, no generic format, no repeats", async () => {
+    ai.wizard = WIZ;
+    const { host } = await open(TWO_TEXT);
+    await render(<Wayfill host={host as never} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    const card = q("wf-step")!;
+    const order = [...card.children].map((c) => c.className || c.tagName);
+    expect(order.indexOf("H3")).toBeLessThan(order.findIndex((c) => c.startsWith("wf-fields")));
+    expect(order.findIndex((c) => c.startsWith("wf-fields"))).toBeLessThan(order.indexOf("wf-expl"));
+    expect(card.querySelector(".wf-kick")).toBeNull();
+    expect(card.querySelector(".wf-bar")?.textContent).toBe("Step 1 of 2 · 0 answered");
+    expect(card.textContent).not.toContain("label on the form");
+    expect([...card.querySelectorAll("label.wf-label")].map((l) => l.textContent)).toEqual(["On the form: Jméno (required)", "On the form: Poznámka"]);
+    // "Text" says nothing: no format, no placeholder; the example stays as one muted caption.
+    expect(q("wf-format")?.textContent).toBe("e.g. Olena");
+    expect((card.querySelector("#wf-jmeno") as HTMLInputElement).placeholder).toBe("");
+    // Next waits for the required answer and says why to assistive technology, not in a sentence on screen.
+    const next = button("Next") as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    expect(document.getElementById(next.getAttribute("aria-describedby") ?? "")?.className).toBe("visually-hidden");
+    // "What does this mean?" is a small "?" at the end of each label row.
+    const asks = [...card.querySelectorAll('[data-testid="meaning-ask"]')];
+    expect(asks.map((a) => a.getAttribute("aria-label"))).toEqual(["What does Jméno mean?", "What does Poznámka mean?"]);
+    expect(asks.every((a) => a.parentElement?.classList.contains("wf-labelrow"))).toBe(true);
+    // Remember is offered on the first step only (the choice holds for the whole guide).
+    expect(card.querySelector("label.remember")).not.toBeNull();
+    await click(button("Skip"));
+    expect(q("wf-step")?.querySelector("label.remember")).toBeNull();
+    expect(q("wf-format")?.textContent).toBe("DD.MM.YYYY");
+  });
+
+  it("a step titled with the form's own label (no AI) does not print the label twice", async () => {
+    const { host } = await open(TWO_TEXT);
+    await render(<Wayfill host={host as never} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    expect(stepTitle()).toBe("Jméno");
+    const label = q("wf-step")!.querySelector("label.wf-label")!;
+    expect(label.textContent).toBe("Jméno (required)");
+    expect(label.querySelector(".visually-hidden")?.textContent).toBe("Jméno");
+  });
+});
+
 describe("Next never erases what the person did not change", () => {
   it("keeps a value typed into the original after the steps were built, on an optional step", async () => {
     const { doc, host } = await open(TWO_TEXT);
@@ -286,7 +334,13 @@ describe("the finish account, re-read from the form", () => {
     expect(el.querySelectorAll('[data-status="required-empty"]')).toHaveLength(1);
     expect(q("account-count")?.textContent).toContain("1 field is filled in on the original form, read back from it just now.");
     expect(row("pozn")?.textContent).toContain("Bez poznámky");
-    expect(row("pozn")?.textContent).toContain("In the form");
+    // A verdict first: what still needs the person, the counts, then that row first; the fine rows wait folded away.
+    expect(q("wf-done")?.querySelector("h3")?.textContent).toBe("1 answer still needed");
+    expect([q("count-filled"), q("count-empty"), q("count-needed")].map((c) => c?.textContent)).toEqual(["1 filled", "1 left empty", "1 needed"]);
+    expect(q("wf-account-problems")?.contains(row("jmeno"))).toBe(true);
+    expect(q("wf-account-all")?.contains(row("pozn"))).toBe(true);
+    expect(q("wf-account-all")?.querySelector("summary")?.textContent).toBe("See the other 2 answers");
+    expect(row("pozn")?.textContent).not.toContain("In the form"); // a fine row says no more than its answer
     // Show original asks once, in a plain sentence, then continues.
     await click(button("Show original form"));
     expect(onShowOriginal).not.toHaveBeenCalled();
@@ -294,7 +348,7 @@ describe("the finish account, re-read from the form", () => {
     await click(button("Continue anyway"));
     expect(onShowOriginal).toHaveBeenCalledOnce();
     // The row's link goes to the step that asks for it.
-    await click(row("jmeno")?.querySelector('[data-testid="account-go"]'));
+    await click(row("jmeno")?.closest('[data-testid="account-group"]')?.querySelector('[data-testid="account-go"]'));
     expect(stepTitle()).toContain("Jméno");
   });
 
@@ -321,6 +375,10 @@ describe("the finish account, re-read from the form", () => {
     expect((doc.querySelector("#d") as HTMLInputElement).value).toBe("2026-12-01");
     expect(statuses()).toEqual({ d: "ok" });
     expect(q("account-ask")).toBeNull();
+    expect(q("wf-done")?.querySelector("h3")?.textContent).toBe("Ready to send");
+    expect(q("wf-done")?.getAttribute("data-verdict")).toBe("ready");
+    expect(q("wf-account-problems")).toBeNull();
+    expect(q("wf-account-all")?.querySelector("summary")?.textContent).toBe("See all 1 answer");
   });
 
   it("a grouped step is answered only when every field it asks for was written", async () => {
@@ -335,7 +393,7 @@ describe("the finish account, re-read from the form", () => {
     expect(q("write-problem")).not.toBeNull();
     await click(button("Go to the next step"));
     expect(el.querySelector(".wf-stepbtn")?.classList.contains("done")).toBe(false);
-    expect(q("wf-answered")?.textContent).toBe("0 of 1 answered");
+    expect(q("count-needed")?.textContent).toBe("1 needed");
     expect(statuses()).toMatchObject({ jmeno: "required-empty", pozn: "ok" });
   });
 
