@@ -391,8 +391,8 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               <section className="ws-orig" id="ws-orig" aria-label="Original page" hidden={mode === "hide"}>
                 <div className="ws-pane-head">
                   <span className="ws-pane-title">Original page{page ? <span className="muted"> · {page.lang}</span> : null}</span>
-                  {beside && <button type="button" className="btn btn-small" onClick={() => chooseOriginal("full")}>Full</button>}
-                  <button type="button" className="btn btn-small" onClick={() => chooseOriginal("hide")}>{beside ? "Hide" : "Back to Distill"}</button>
+                  {beside && <button type="button" className="btn btn-sm" onClick={() => chooseOriginal("full")}>Full</button>}
+                  <button type="button" className="btn btn-sm" onClick={() => chooseOriginal("hide")}>{beside ? "Hide" : "Back to Distill"}</button>
                 </div>
                 {host.originalPane(mode !== "hide")}
               </section>
@@ -424,7 +424,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
                   {agent.actions.length === 0
                     ? <>Your helper program suggested {waiting === 1 ? "an answer" : `${waiting} answers`}. Nothing is filled in until you accept.</>
                     : <>Your agent is asking you about {waiting === 1 ? "one thing" : `${waiting} things`}. Nothing is filled in or clicked until you accept.</>}{" "}
-                  <button type="button" className="btn btn-link" onClick={() => pick("handrail")}>See suggestions</button>
+                  <button type="button" className="btn btn-quiet" onClick={() => pick("handrail")}>See suggestions</button>
                 </p>
               )}
               {handrail !== undefined && <AgentWaiting />}
@@ -527,7 +527,7 @@ export function AccountLine({ onSwitched }: { onSwitched?: () => void }) {
         <span data-testid="account-state">{account.kind === "google" ? account.email : "Anonymous, on this device"}</span>
       </p>
       {account.kind === "anonymous" && (
-        <button type="button" className="btn btn-small" onClick={() => void link()} disabled={busy} data-testid="account-link">
+        <button type="button" className="btn btn-sm" onClick={() => void link()} disabled={busy} data-testid="account-link">
           {busy ? "Linking..." : "Link your Google account"}
         </button>
       )}
@@ -551,7 +551,7 @@ function Settings({ settings, onChange, onSwitched }: { settings: UserSettingsDo
         <input type="checkbox" checked={settings.recastEnabled} onChange={(e) => onChange({ ...settings, recastEnabled: e.target.checked })} />
         Offer the new layout
       </label>
-      <button type="button" className="btn btn-link ws-reset" onClick={() => onChange(DEFAULT_SETTINGS)}>Reset settings</button>
+      <button type="button" className="btn btn-quiet ws-reset" onClick={() => onChange(DEFAULT_SETTINGS)}>Reset settings</button>
     </section>
   );
 }

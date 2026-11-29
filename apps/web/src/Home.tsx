@@ -97,7 +97,7 @@ export function Home({ onPaste, onPdf, onLetter }: {
             </p>
           </div>
 
-          <form onSubmit={submit} className="paste paste-card reveal" style={at(2)}>
+          <form onSubmit={submit} className="paste paste-card card-print reveal" style={at(2)}>
             <label htmlFor="paste">Paste the text or HTML of a page, or a letter</label>
             <textarea id="paste" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" />
             {note && (
@@ -108,7 +108,7 @@ export function Home({ onPaste, onPdf, onLetter }: {
                 )}
               </p>
             )}
-            <button type="submit" className="btn btn-primary drip">Make it clear</button>
+            <button type="submit" className="btn btn-primary btn-lg drip">Make it clear</button>
           </form>
 
           {onPdf && (
