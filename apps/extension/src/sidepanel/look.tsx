@@ -1,6 +1,8 @@
-// "Look": the side panel matches the page the person is on (its colours, fonts and corners), or uses the Distill
-// style. Matching never costs readability: deriveTheme holds every contrast floor, and a person whose system asks
-// for more contrast always gets the Distill style.
+// "Look": the side panel uses the Distill style, or matches the page the person is on (its colours, fonts and corners).
+// U-12: the Distill style is the default, so the panel looks like the strip beside it and does not change face on
+// every site; "Match this page" is the person's opt-in. Matching never costs readability: deriveTheme holds every
+// contrast floor, a person whose system asks for more contrast always gets the Distill style, and one whose system
+// asks for dark mode never gets a light page's colours.
 import { useEffect, useMemo, useState } from "react";
 import { BRAND_DARK, BRAND_LIGHT } from "@distill/web/ui/theme/brand";
 import { deriveTheme, isDarkColor, pickFallback, readableColor } from "@distill/web/ui/theme/derive";
@@ -9,10 +11,14 @@ import { applyBinding } from "./applyBinding";
 
 export type Look = "page" | "distill";
 export const LOOK_KEY = "look";
+/** U-12: what the panel looks like until the person chooses. */
+export const DEFAULT_LOOK: Look = "distill";
+/** The stored choice, or the default for anything else (nothing stored, an old or broken value). */
+export const parseLook = (v: unknown): Look => (v === "page" || v === "distill" ? v : DEFAULT_LOOK);
 
 export type LookStatus =
   | { kind: "page"; adjusted: boolean }
-  | { kind: "distill"; why: "chosen" | "contrast" | "unreadable" | "no-page" | "waiting" };
+  | { kind: "distill"; why: "chosen" | "contrast" | "dark" | "unreadable" | "no-page" | "waiting" };
 
 export interface ThemeChoice { binding: ThemeBinding; dark: boolean; status: LookStatus }
 
@@ -35,13 +41,17 @@ export function chooseTheme(o: {
   if (o.seed === null) return brand("unreadable");
   const t = deriveTheme(o.seed, pickFallback(o.seed, BRAND_LIGHT, BRAND_DARK));
   const bg = readableColor(t.binding["--bg"]);
-  return { binding: t.binding, dark: bg ? isDarkColor(bg) : o.prefersDark, status: { kind: "page", adjusted: t.adjusted.length > 0 } };
+  const dark = bg ? isDarkColor(bg) : o.prefersDark;
+  // U-12: dark mode is honoured: a light page's colours would put a bright panel beside a dark system.
+  if (o.prefersDark && !dark) return brand("dark");
+  return { binding: t.binding, dark, status: { kind: "page", adjusted: t.adjusted.length > 0 } };
 }
 
 export function lookNote(s: LookStatus): string {
   if (s.kind === "page") return s.adjusted ? "Matched to this page. Some colours were adjusted for readability." : "Matched to this page.";
   switch (s.why) {
     case "contrast": return "Using the Distill style, because your computer asks for more contrast.";
+    case "dark": return "Using the Distill style in dark, because your computer is in dark mode and this page is light.";
     case "unreadable": return "This page's colours could not be read, so Distill uses its own style.";
     case "waiting": return "Reading this page's colours...";
     default: return "";
@@ -63,14 +73,14 @@ export interface ThemeSource { getTheme(): Promise<PageThemeSeed> }
 
 /** Reads the setting and the page's seed, applies the chosen binding to the panel, and reports what it did. */
 export function useLook(source: ThemeSource | null, refreshKey: number) {
-  const [look, setLookState] = useState<Look>("page");
+  const [look, setLookState] = useState<Look>(DEFAULT_LOOK);
   const [seed, setSeed] = useState<PageThemeSeed | null | undefined>(undefined);
   const moreContrast = useMedia("(prefers-contrast: more)");
   const prefersDark = useMedia("(prefers-color-scheme: dark)");
 
   useEffect(() => {
     chrome.storage.local.get(LOOK_KEY).then(
-      (r) => { if (r[LOOK_KEY] === "distill") setLookState("distill"); },
+      (r) => setLookState(parseLook(r[LOOK_KEY])),
       () => undefined,
     );
   }, []);
@@ -109,8 +119,8 @@ export function LookSetting({ look, onLook, status }: { look: Look; onLook: (l: 
       <label>
         Look:
         <select value={look} onChange={(e) => onLook(e.target.value === "distill" ? "distill" : "page")}>
-          <option value="page">Match this page</option>
           <option value="distill">Distill style</option>
+          <option value="page">Match this page</option>
         </select>
       </label>
       {note && <p className="look-note" role="status" data-testid="look-note">{note}</p>}
