@@ -59,6 +59,17 @@ export function fakeDelay(search: string | undefined): Promise<void> {
   return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
 }
 
+/** Streams a fake answer the way a real run's `onText` sees it: the answer's text (JSON for a schema task) in 4
+ *  growing slices, each a short pause apart, the last one the whole text. */
+export async function fakeStream(answer: unknown, onText: (soFar: string) => void, pauseMs = 120): Promise<void> {
+  const text = typeof answer === "string" ? answer : JSON.stringify(answer);
+  const slices = 4;
+  for (let i = 1; i <= slices; i++) {
+    await new Promise((r) => setTimeout(r, pauseMs));
+    onText(text.slice(0, Math.ceil((text.length * i) / slices)));
+  }
+}
+
 /** The stand-in grounded run's "search results" (checkClaim): two https pages, the second one twice (the service
  *  repeats pages), and one plain-http page the door must refuse, so its rules and the links are exercised. */
 export function fakeGrounding(entry: FakeEntry = "sample"): {

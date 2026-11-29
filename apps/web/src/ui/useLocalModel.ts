@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { LocalModelState } from "@distill/engine";
 import { downloadLocalModel, localModelState } from "../ai";
 
-export function useLocalModel() {
+/** The local model's state and its download. `image: true` reports whether it takes an image prompt (a letter photo). */
+export function useLocalModel(opts: { image?: boolean } = {}) {
   const [state, setState] = useState<LocalModelState | "checking">("checking");
   const [progress, setProgress] = useState<number | null>(null);
+  const image = opts.image === true;
 
-  const refresh = useCallback(() => localModelState().then(setState), []);
+  const refresh = useCallback(() => localModelState(image ? { image } : {}).then(setState), [image]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     if (state !== "downloading") return;

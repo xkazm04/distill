@@ -4,9 +4,11 @@
 // values task) or to the agent. Without a ready model on this device the box says why and sends nothing.
 // The answer passes ONE door (parseAnswer): it must rest on a sentence found in the main text, or it is refused as
 // "This page does not say", so it cannot invent anything. Show me scrolls to that sentence and highlights it.
+// The answer streams (spark WP2): while the model writes, the answer field so far is shown as plain text, marked as
+// still being written; it is never trusted, and the door's verdict (answer or refusal) replaces it when the run ends.
 import { useEffect, useId, useState } from "react";
-import { cleanQuestion, parseAnswer, prompts, QUESTION_MAX, schemas, type InferenceSource, type LocalModelState, type PageAnswer } from "@distill/engine";
-import { localModelState } from "@distill/web/ai";
+import { cleanQuestion, parseAnswer, partialJsonString, prompts, QUESTION_MAX, schemas, type InferenceSource, type LocalModelState, type PageAnswer } from "@distill/engine";
+import { localModelState, run } from "@distill/web/ai";
 import type { CleanReport } from "../../messages";
 import { deviceModelBlocked } from "../../offscreen/client";
 import { firstPart } from "./mainText";
@@ -49,7 +51,8 @@ const WHERE: Record<InferenceSource, string> = {
 
 type AskState =
   | { phase: "idle" }
-  | { phase: "asking" }
+  /** `preview`: the answer field of the reply so far, while the model is still writing it (untrusted, text only). */
+  | { phase: "asking"; preview?: string }
   | { phase: "answer"; answer: PageAnswer; source: InferenceSource }
   | { phase: "refused"; why: "not-on-page" | "no-answer" | "invalid" | "no-text"; source?: InferenceSource }
   | { phase: "failed"; problem: string; retry: boolean };
@@ -78,7 +81,15 @@ export function AskSection(_props: { report: CleanReport; setReport: (r: CleanRe
     try {
       const blocks = firstPart(await send<"distill:caption:mainText">({ type: "distill:caption:mainText" }));
       if (!blocks.length) { setState({ phase: "refused", why: "no-text" }); return; }
-      const r = await runTask("askPage", prompts.askPage(q, blocks, readerLang()), schemas.ask, { blocks, question: q });
+      const prompt = prompts.askPage(q, blocks, readerLang());
+      const onText = (soFar: string) => {
+        const preview = partialJsonString(soFar, "answer");
+        if (preview) setState((s) => (s.phase === "asking" ? { phase: "asking", preview } : s));
+      };
+      // The frame's own run streams; the e2e build's stand-in model answers whole (runTask).
+      const r = import.meta.env.MODE === "e2e" && (await e2eFake())
+        ? await runTask("askPage", prompt, schemas.ask, { blocks, question: q })
+        : await run("askPage", prompt, schemas.ask, { blocks, question: q }, { onText });
       const a = parseAnswer(r.data, blocks);
       setState(a.kind === "answer"
         ? { phase: "answer", answer: a.answer, source: r.source }
@@ -109,7 +120,13 @@ export function AskSection(_props: { report: CleanReport; setReport: (r: CleanRe
             <button type="submit" className="btn sm" disabled={!cleanQuestion(question) || state.phase === "asking"} data-testid="cap-ask-go">Ask</button>
           </form>
           <div aria-live="polite" className="ask-out">
-            {state.phase === "asking" && <Waiting label="Reading the page on this device..." shape="lines" rows={2} testid="cap-ask-waiting" />}
+            {state.phase === "asking" && !state.preview && <Waiting label="Reading the page on this device..." shape="lines" rows={2} testid="cap-ask-waiting" />}
+            {state.phase === "asking" && state.preview && (
+              <div className="ask-answer" data-testid="cap-ask-preview">
+                <p className="ask-text">{state.preview}</p>
+                <Note>Writing on this device...</Note>
+              </div>
+            )}
             {state.phase === "answer" && (
               <div className="ask-answer" data-testid="cap-ask-answer" data-src={state.source}>
                 <p className="ask-text" data-testid="cap-ask-text">{state.answer.answer}</p>

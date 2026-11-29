@@ -1,6 +1,7 @@
 // The one wrapper every AI call goes through. It asks the engine's Sieve (`route`) where the task may run, builds the
 // Firebase AI Logic model for that decision, and reports where it ran (from the SDK response, not from a guess).
-import { getGenerativeModel, type InferenceMode as SdkMode, type Part } from "firebase/ai";
+import { getGenerativeModel, type InferenceMode as SdkMode, type OnDeviceParams, type Part } from "firebase/ai";
+import { LETTER_IMAGE_TYPES } from "@distill/engine";
 import { engine, type InferenceSource, type LocalModelState, type RouteDecision, type Task } from "./ui/engine";
 import { getFirebase, isFirebaseConfigured, remoteValue } from "./firebase";
 import { agentQueue, AgentStop, type AgentStopKind } from "./ui/agentQueue";
@@ -140,7 +141,9 @@ export function aiAvailable(agentActive = agentQueue.active()): boolean {
  */
 export async function run<T = unknown>(task: Task, prompt: string | AiPart[], schema: object | null, devContext: RunContext = {}, opts: RunOptions = {}): Promise<RunResult<T>> {
   try {
-    if (agentQueue.active() && engine.route(task).promptClass !== "values" && engine.agentCanDo(task)) {
+    // The agent reads text only: a prompt with a photo in it never goes there (it could not see the photo). Its
+    // answers arrive whole, so `onText` is not called on this path.
+    if (agentQueue.active() && !hasImage(prompt) && engine.route(task).promptClass !== "values" && engine.agentCanDo(task)) {
       const started = performance.now();
       const out = await agentQueue.post(task, typeof prompt === "string" ? prompt : textOf(prompt), schema, devContext);
       if (out.kind === "answer") return { data: out.data as T, source: "agent", ms: Math.round(performance.now() - started), reason: AGENT_REASON };
@@ -148,7 +151,7 @@ export async function run<T = unknown>(task: Task, prompt: string | AiPart[], sc
     }
     return await runRaw<T>(task, prompt, schema, devContext, opts);
   } catch (e) {
-    const err = toAiError(e, isOnDeviceOnlyBuild() || engine.route(task).promptClass === "values");
+    const err = toAiError(e, isOnDeviceOnlyBuild() || opts.place === "device" || engine.route(task).promptClass === "values");
     if (err !== e) console.warn(`[distill] AI task "${task}" failed (${err.kind}):`, e);
     throw err;
   }
@@ -159,27 +162,48 @@ function textOf(parts: readonly AiPart[]): string {
   return parts.map((p) => ("text" in p ? p.text : "")).filter(Boolean).join("\n");
 }
 
+function hasImage(prompt: string | readonly AiPart[]): boolean {
+  return typeof prompt !== "string" && prompt.some((p) => "inlineData" in p);
+}
+
+/** What the on-device session must accept for a prompt with an image (the SDK's own default adds `languages: ["en"]`
+ *  to the text entry; a letter's text is in any language). */
+const IMAGE_INPUTS = [{ type: "text" }, { type: "image" }] as const;
+const TEXT_INPUTS = [{ type: "text" }] as const;
+
 async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object | null, devContext: import("./dev/fake-ai").FakeContext, opts: RunOptions = {}): Promise<RunResult<T>> {
-  void opts; // WP2: place + onText
   const started = performance.now();
+  const onDeviceOnly = isOnDeviceOnlyBuild();
+  const image = hasImage(prompt);
+
+  // The cloud on request is for page and structure tasks only, and never in the build that has no cloud at all.
+  if (opts.place === "cloud") {
+    if (engine.route(task).promptClass === "values") {
+      throw new Error(`place "cloud" asked for the values task "${task}"; refusing to send it anywhere but the device.`);
+    }
+    if (onDeviceOnly) throw new AiError("needs-cloud");
+  }
 
   if (import.meta.env.DEV && !isFirebaseConfigured()) {
     const fake = await import("./dev/fake-ai");
     await fake.fakeDelay(globalThis.location?.search);
     const r = fake.fakeRun(task, devContext, new URLSearchParams(globalThis.location?.search ?? "").get("aifail"));
-    return { data: r as T, source: "on_device", ms: Math.round(performance.now() - started), reason: "Fake AI (dev only)" };
+    if (opts.onText) await fake.fakeStream(r, opts.onText);
+    return { data: r as T, source: opts.place === "cloud" ? "in_cloud" : "on_device", ms: Math.round(performance.now() - started), reason: "Fake AI (dev only)" };
   }
 
   const services = await getFirebase();
   if (!services) throw new NotConfiguredError();
 
-  // The on-device-only build asks the Sieve for its own only_on_device mode for every task (its words say so on hover).
-  const onDeviceOnly = isOnDeviceOnlyBuild();
   // A task the Sieve keeps in the cloud whatever is configured (the web check) has no on-device form: say so plainly.
   if (onDeviceOnly && engine.route(task).mode === "only_in_cloud") throw new AiError("needs-cloud");
-  const decision = await engine.route(task, onDeviceOnly ? VALUES_TASK_MODE : remoteValue(services, "inference_mode"));
+  // The on-device-only build, and a run the caller placed on the device, ask the Sieve for only_on_device (its words
+  // say so on hover); a run placed in the cloud asks for only_in_cloud; otherwise Remote Config decides.
+  const placedOnDevice = onDeviceOnly || opts.place === "device";
+  const configured = placedOnDevice ? VALUES_TASK_MODE : opts.place === "cloud" ? "only_in_cloud" : remoteValue(services, "inference_mode");
+  const decision = await engine.route(task, configured);
   const isValues = decision.promptClass === "values";
-  const pinned = isValues || onDeviceOnly;
+  const pinned = isValues || placedOnDevice;
   const mode = pinned ? VALUES_TASK_MODE : decision.mode;
   if (pinned && decision.mode !== VALUES_TASK_MODE) {
     throw new Error(`Sieve routed a device-only task to ${decision.mode}; refusing to send it anywhere but the device.`);
@@ -188,16 +212,30 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
   // builds no on-device adapter and sends EVERY mode to the cloud (@firebase/ai 13.4.0 chromeAdapterFactory returns
   // undefined -> callCloudOrDevice -> inCloudCall). So the law is enforced here, before a model object exists.
   if (pinned && typeof LanguageModel === "undefined") throw new AiError("device-only");
+  // The on-device model takes JPEG and PNG only (the SDK's ChromeAdapter refuses the rest); say so before sending.
+  if (image && mode === VALUES_TASK_MODE && typeof prompt !== "string") {
+    const other = prompt.find((p) => "inlineData" in p && !(LETTER_IMAGE_TYPES as readonly string[]).includes(p.inlineData.mimeType));
+    if (other && "inlineData" in other) throw new Error(`The model on this device takes JPEG or PNG images, not ${other.inlineData.mimeType}.`);
+  }
   // The on-device-only build also refuses a model that is not ready yet: the SDK would start a download in the middle
   // of a task. The model card offers the download instead.
-  if (onDeviceOnly && (await localModelState()) !== "available") throw new AiError("device-only");
+  if (onDeviceOnly && (await localModelState({ image })) !== "available") throw new AiError("device-only");
+
+  // expectedInputs is ALWAYS set. Left unset, @firebase/ai 3.1.0 asks Chrome for text + IMAGE input on every on-device
+  // session (index.esm.js defaultExpectedInputs), so on a Chrome without multimodal input a plain text task reads the
+  // model as unavailable: ONLY_ON_DEVICE fails and PREFER_ON_DEVICE quietly goes to the cloud. A text prompt asks for
+  // text only; only a prompt with an image part asks for image input.
+  const onDeviceParams: OnDeviceParams = {
+    createOptions: { expectedInputs: (image ? IMAGE_INPUTS : TEXT_INPUTS).map((x) => ({ ...x })) },
+    ...(schema ? { promptOptions: { responseConstraint: schema } } : {}),
+  };
 
   const model = getGenerativeModel(
     services.ai,
     {
       // The engine's mode strings are the SDK's InferenceMode strings, exactly.
       mode: mode as SdkMode,
-      onDeviceParams: schema ? { promptOptions: { responseConstraint: schema } } : undefined,
+      onDeviceParams,
       // A values task (and every task in the on-device-only build) has no cloud configuration at all, so there is
       // nothing to fall back to.
       inCloudParams: pinned
@@ -214,10 +252,38 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
     { timeout: CLOUD_TIMEOUT_MS },
   );
 
-  const result = await withRetry(() => model.generateContent(prompt as string | Part[]));
-  const text = result.response.text();
+  const request = prompt as string | Part[];
+  const { text, inferenceSource } = opts.onText
+    ? await streamText(() => model.generateContentStream(request), opts.onText)
+    : await withRetry(() => model.generateContent(request)).then((r) => ({ text: r.response.text(), inferenceSource: r.response.inferenceSource }));
   const data = (schema ? JSON.parse(stripFence(text)) : text) as T;
-  return { data, source: sourceOf(result.response.inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: decision.reason };
+  return { data, source: sourceOf(inferenceSource, decision, mode), ms: Math.round(performance.now() - started), reason: decision.reason };
+}
+
+type StreamStart = () => Promise<{
+  stream: AsyncIterable<{ text(): string }>;
+  response: Promise<{ text(): string; inferenceSource?: string }>;
+}>;
+
+/**
+ * Streams one answer: `onText` gets the whole text so far after each chunk; the finished text and the source the SDK
+ * reported on the final response come back. The one transient retry covers only the start: the SDK's
+ * generateContentStream resolves once the first chunk is read and before any reaches `onText`, so a failure there was
+ * never shown. A stream that breaks after a chunk was shown is not replayed (a person would see it start over).
+ */
+export async function streamText(start: StreamStart, onText: (soFar: string) => void): Promise<{ text: string; inferenceSource?: string }> {
+  const result = await withRetry(start);
+  // A broken stream rejects both the loop below and `response`; the loop's error is the one that surfaces.
+  result.response.catch(() => undefined);
+  let soFar = "";
+  for await (const chunk of result.stream) {
+    const piece = chunk.text();
+    if (!piece) continue;
+    soFar += piece;
+    onText(soFar);
+  }
+  const final = await result.response;
+  return { text: soFar, inferenceSource: final.inferenceSource };
 }
 
 // ---- grounded in Google Search (round 2: the web check) ----------------------------------------------------------
@@ -364,23 +430,40 @@ function sourceOf(reported: string | undefined, decision: RouteDecision, mode: s
 
 // ---- local model state -------------------------------------------------------------------------------------------
 
-/** `image: true` asks whether the local model takes an image prompt (the letter photo). WP2 implements the option. */
+/** `image: true` asks whether the local model takes an image prompt (the letter photo). Without Chrome's multimodal
+ *  input the availability call throws or answers "unavailable"; both read as "unavailable". */
 export async function localModelState(opts: { image?: boolean } = {}): Promise<LocalModelState> {
-  void opts;
   if (import.meta.env.DEV && !isFirebaseConfigured() && new URLSearchParams(location.search).has("model")) {
     return (new URLSearchParams(location.search).get("model") as LocalModelState) ?? "unavailable";
   }
   if (typeof LanguageModel === "undefined") return "unavailable";
   try {
-    return await LanguageModel.availability();
+    const state = opts.image
+      ? await LanguageModel.availability({ expectedInputs: [{ type: "image" }] })
+      : await LanguageModel.availability();
+    return isModelState(state) ? state : "unavailable";
   } catch {
     return "unavailable";
   }
 }
 
-/** Starts the model download (needs a user gesture). Resolves when the create call settles. */
+function isModelState(s: unknown): s is LocalModelState {
+  return s === "available" || s === "downloadable" || s === "downloading" || s === "unavailable";
+}
+
+/** Starts the model download (needs a user gesture). Resolves when the download (or the create call) settles. */
 export async function downloadLocalModel(onProgress: (fraction: number) => void): Promise<void> {
   if (typeof LanguageModel === "undefined") return;
+  // The SDK path is first because the model lifecycle runs through Firebase AI Logic (initializeDeviceModel).
+  try {
+    const services = isFirebaseConfigured() ? await getFirebase() : null;
+    if (services) {
+      await getGenerativeModel(services.ai, { mode: "only_on_device" }).initializeDeviceModel(onProgress);
+      return;
+    }
+  } catch (e) {
+    console.warn("[distill] the AI Logic model download failed; starting it directly:", e);
+  }
   const session = await LanguageModel.create({
     monitor(m) {
       m.addEventListener("downloadprogress", (e) => onProgress((e as Event & { loaded: number }).loaded));
