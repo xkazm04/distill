@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldStructure, FormStructure } from "@distill/engine";
-import { basicFormat, basicWizard, errorNote, originChip } from "./Wayfill";
+import { basicFormat, basicWizard, cleanLabel, errorNote, originChip } from "./Wayfill";
 
 const field = (f: Partial<FieldStructure> & Pick<FieldStructure, "fieldId" | "label">): FieldStructure => ({ kind: "text", required: false, ...f });
 
@@ -21,15 +21,22 @@ const structure: FormStructure = {
 describe("basicWizard (no AI)", () => {
   const w = basicWizard(structure, "en");
 
-  it("quotes the form's own label as written and explains in plain English", () => {
-    expect(w.steps.map((s) => s.question)).toEqual([
-      'Fill in: "Jméno"', 'Fill in: "Rodné číslo"', 'Fill in: "PSČ"', 'Fill in: "Datum narození"', 'Fill in: "E-mail"',
-    ]);
+  it("titles each step with the form's own label, with no wrapper and no boilerplate explanation", () => {
+    expect(w.steps.map((s) => s.question)).toEqual(["Jméno", "Rodné číslo", "PSČ", "Datum narození", "E-mail"]);
     for (const s of w.steps) {
-      expect(s.explanation).toBe("This is the form's own label, as written on the page. Type what the form asks for.");
-      expect(s.question).not.toMatch(/What is your/i);
+      expect(s.explanation).toBe("");
+      expect(s.question).not.toMatch(/What is your|Fill in/i);
     }
     expect(w.steps.map((s) => s.fieldIds)).toEqual(structure.fields.map((f) => [f.fieldId]));
+  });
+
+  it("cleans the required mark off a label and keeps the words after it as the format", () => {
+    expect(cleanLabel("Datum narození * ve tvaru DD.MM.RRRR")).toEqual({ title: "Datum narození", hint: "ve tvaru DD.MM.RRRR" });
+    expect(cleanLabel("Jméno *")).toEqual({ title: "Jméno" });
+    expect(cleanLabel("Příjmení:")).toEqual({ title: "Příjmení" });
+    expect(cleanLabel("*")).toEqual({ title: "*" });
+    const s: FormStructure = { ...structure, fields: [field({ fieldId: "d", label: "Datum narození * ve tvaru DD.MM.RRRR" })] };
+    expect(basicWizard(s, "en").steps[0]).toMatchObject({ question: "Datum narození", expectedFormat: "ve tvaru DD.MM.RRRR" });
   });
 
   it("keeps the expected format from the placeholder, the pattern or the kind", () => {

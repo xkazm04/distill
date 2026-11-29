@@ -253,7 +253,7 @@ describe("a form that changed since the guide was checked", () => {
     await render(view(await form(changed), lib([await guide()])));
     await click(button("Skip"));
     await click(button("Skip"));
-    expect(q("wf-step")?.querySelector("h3")?.textContent).toBe('Fill in: "Telefon"');
+    expect(q("wf-step")?.querySelector("h3")?.textContent).toBe("Telefon");
     expect(q("not-from-guide")?.querySelector("[data-testid=origin-chip]")?.textContent).toBe("No AI used");
   });
 

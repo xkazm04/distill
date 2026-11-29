@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LocalModelState, AccountRow, AccountStatus, FieldError, FieldStructure, FormErrors, FormGuide, FormStructure, FormValues, GuideQuote, UserSettingsDoc, Wizard, WizardOption, WizardStep } from "@distill/engine";
-import { AI_WORDS, aiAvailable, aiWords, run } from "../ai";
+import { AI_WORDS, aiAvailable, aiWords, run, toAiError } from "../ai";
 import { isFirebaseConfigured } from "../firebase";
 import { getFormGuide, saveFormGuide } from "./data";
 import { engine } from "./engine";
@@ -34,18 +34,30 @@ export function basicFormat(f: FieldStructure): string | undefined {
   return KIND_FORMAT[f.kind];
 }
 
-/** Steps with no AI: one per field, quoting the page's own label as written. Used when no model can build a wizard. */
+/** A form's own label made fit for a step title: what comes before a required mark ("*") or a trailing colon. The rest
+ *  of the label (often how to write the answer, "ve tvaru DD.MM.RRRR") is returned as the hint. */
+export function cleanLabel(label: string): { title: string; hint?: string } {
+  const star = label.indexOf("*");
+  const head = (star >= 0 ? label.slice(0, star) : label).replace(/[\s:]+$/, "").trim();
+  const rest = star >= 0 ? label.slice(star + 1).replace(/^[\s*:]+/, "").trim() : "";
+  if (!head) return { title: label.trim() };
+  return rest ? { title: head, hint: rest } : { title: head };
+}
+
+/** Steps with no AI: one per field, titled with the page's own label (cleaned of the required mark). Used when no
+ *  model can build a wizard; the screen says why. */
 export function basicWizard(s: FormStructure, readerLang: string): Wizard {
   return {
     fingerprint: s.fingerprint,
     readerLang,
     steps: s.fields.map((f): WizardStep => {
-      const format = basicFormat(f);
+      const { title, hint } = cleanLabel(f.label);
+      const format = basicFormat(f) ?? hint;
       return {
         stepId: f.fieldId,
         fieldIds: [f.fieldId],
-        question: `Fill in: "${f.label}"`,
-        explanation: "This is the form's own label, as written on the page. Type what the form asks for.",
+        question: title,
+        explanation: "",
         ...(f.placeholder ? { example: f.placeholder } : {}),
         ...(format ? { expectedFormat: format } : {}),
       };
@@ -55,7 +67,8 @@ export function basicWizard(s: FormStructure, readerLang: string): Wizard {
 
 /** Where steps came from when no library guide covers them: a model (and where it ran), this person's saved guide,
  *  or the form's own labels. */
-type PathOrigin = { kind: "ai"; meta: AiMeta; droppedOptions?: number } | { kind: "cache" } | { kind: "basic"; why: string };
+type PathOrigin = { kind: "ai"; meta: AiMeta; droppedOptions?: number } | { kind: "cache" }
+  | { kind: "basic"; why: string; /** The AI was asked and failed in a way trying again can help (busy, a passing error). */ retry?: boolean };
 
 /** A guide from the library. Not an AI result: it has no AiMeta and never shows a device or cloud chip. When the form
  *  changed since the guide was written, `rest` says where the steps for the new or changed fields came from. */
@@ -325,7 +338,8 @@ async function pathWizard(s: FormStructure, readerLang: string, cache: boolean):
     failure = e; // fall through to the basic steps; run() already turned it into plain words
   }
   const why = failure !== null ? aiWords(failure) : aiAvailable() ? "The AI could not build the steps this time." : "AI is off.";
-  return { wizard: basicWizard(s, readerLang), origin: { kind: "basic", why } };
+  const retry = failure !== null ? toAiError(failure).retry : aiAvailable();
+  return { wizard: basicWizard(s, readerLang), origin: { kind: "basic", why, ...(retry ? { retry } : {}) } };
 }
 
 /** The library guide for this form in the reader's language, with the normal path's steps for any field it does not
@@ -998,6 +1012,12 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
           {droppedOptions} {droppedOptions === 1 ? "choice" : "choices"} in your language could not be used, so {droppedOptions === 1 ? "it shows" : "they show"} as the form writes {droppedOptions === 1 ? "it" : "them"}.
         </p>
       )}
+      {origin?.kind === "basic" && origin.retry && (
+        <p className="notice notice-warn" role="status" data-testid="basic-why">
+          {origin.why === AI_WORDS.busy ? "The AI is busy right now" : origin.why.replace(/\.$/, "")}, so these steps use the form's own words, one per field.{" "}
+          <button type="button" className="btn btn-small" onClick={() => setNonce((n) => n + 1)} data-testid="basic-retry">Try again</button>
+        </p>
+      )}
       {restored && !changed && (
         <p className="muted wf-saved" role="status" data-testid="wf-restored">
           Picked up where you left off. Your answers were kept on this device{filled.length ? ", and the ones you had filled in are back in the form" : ""}.
@@ -1043,7 +1063,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
                     {notFromGuideText(fromGuide.guide)} {fromGuide.rest && <PathChip origin={fromGuide.rest} />}
                   </p>
                 )}
-                <p className="wf-expl">{step.explanation}</p>
+                {step.explanation && <p className="wf-expl">{step.explanation}</p>}
                 {quote && fromGuide && (
                   <figure className="wf-official" data-testid="guide-quote">
                     <figcaption>{quoteCaption(fromGuide.guide, quote.lang)}:</figcaption>
