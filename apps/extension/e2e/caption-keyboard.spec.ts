@@ -171,8 +171,10 @@ test("keyboard: O toggles Original from anywhere in the strip (U-67), not while 
   await page.keyboard.press("o");
   await expect(frame.getByTestId("cap-original")).toBeVisible();
 
-  // Typing in Ask's box: an "o" is a letter, not the key.
+  // Typing in Ask's box: an "o" is a letter, not the key. More grows the strip as it opens; a click aimed while the
+  // frame is still moving lands beside the tab, so wait for the strip to settle first.
   await frame.getByTestId("cap-more-btn").click();
+  await settled(page);
   await frame.getByTestId("cap-tab-page").click();
   const ask = frame.getByTestId("cap-ask-input");
   await expect(ask).toBeEnabled();
