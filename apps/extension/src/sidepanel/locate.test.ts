@@ -87,7 +87,7 @@ describe("locate in the extension host", () => {
 
   it("New layout: a source link sends distill:locate for its block", async () => {
     await mount("recast");
-    expect(runMock).toHaveBeenCalledWith("recast", expect.anything(), expect.anything(), expect.anything()); // the mocks hold
+    expect(runMock).toHaveBeenCalledWith("recast", expect.anything(), expect.anything(), expect.anything(), expect.anything()); // the mocks hold
     await act(async () => { el.querySelector<HTMLButtonElement>(".src")!.click(); });
     await settle();
     expect(locates().at(-1)?.target).toEqual({ blockId: "b1" });

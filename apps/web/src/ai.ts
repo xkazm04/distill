@@ -121,6 +121,25 @@ export type AiPart = { text: string } | { inlineData: { mimeType: string; data: 
 export interface RunOptions {
   place?: "device" | "cloud";
   onText?: (soFar: string) => void;
+  /** Called while the run is still working, once where it works is known for sure: the router pinned it (device only,
+   *  cloud only), the agent took it, or the local model's state settles a device-first task. Never called on a guess;
+   *  a later call (the agent handed it back) replaces an earlier one. The result's `source` stays the authority. */
+  onPlace?: (place: WorkPlace) => void;
+}
+
+/** Where a run is working before its answer arrives (the loading line): the chip says where it RAN, afterwards. */
+export type WorkPlace = "device" | "cloud" | "agent";
+
+/**
+ * Where a run with this router mode works, when that is certain before it answers. `model` is the local model's state
+ * for this prompt. A device-first task works on the device only when the model is ready (else the SDK goes to the
+ * cloud); a cloud-first task works in the cloud first. Null when it cannot be told.
+ */
+export function placeOf(mode: string, model: LocalModelState | null): WorkPlace | null {
+  if (mode === "only_on_device") return "device";
+  if (mode === "only_in_cloud" || mode === "prefer_in_cloud") return "cloud";
+  if (mode === "prefer_on_device" && model) return model === "available" ? "device" : "cloud";
+  return null;
 }
 
 /** The source chip's reason for a run the person sent to the cloud themselves (the letter's "Send this photo to the
@@ -149,6 +168,7 @@ export async function run<T = unknown>(task: Task, prompt: string | AiPart[], sc
     // answers arrive whole, so `onText` is not called on this path.
     if (agentQueue.active() && !hasImage(prompt) && engine.route(task).promptClass !== "values" && engine.agentCanDo(task)) {
       const started = performance.now();
+      opts.onPlace?.("agent");
       const out = await agentQueue.post(task, typeof prompt === "string" ? prompt : textOf(prompt), schema, devContext);
       if (out.kind === "answer") return { data: out.data as T, source: "agent", ms: Math.round(performance.now() - started), reason: AGENT_REASON };
       // The person pressed "Use Distill's AI instead": the usual way, below.
@@ -190,6 +210,8 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
 
   if (import.meta.env.DEV && !isFirebaseConfigured()) {
     const fake = await import("./dev/fake-ai");
+    // The fake's chip says on this device unless the run was placed in the cloud; its loading line says the same.
+    opts.onPlace?.(opts.place === "cloud" ? "cloud" : "device");
     await fake.fakeDelay(globalThis.location?.search);
     const r = fake.fakeRun(task, devContext, new URLSearchParams(globalThis.location?.search ?? "").get("aifail"));
     if (opts.onText) await fake.fakeStream(r, opts.onText);
@@ -258,10 +280,22 @@ async function runRaw<T>(task: Task, prompt: string | AiPart[], schema: object |
     { timeout: CLOUD_TIMEOUT_MS },
   );
 
+  // The loading line's place: said at once when the router pinned it, else when the local model's state settles it,
+  // and never once the answer is in (the chip takes over).
+  let answered = false;
+  if (opts.onPlace) {
+    const onPlace = opts.onPlace;
+    const now = placeOf(mode, null);
+    if (now) onPlace(now);
+    else if (mode === "prefer_on_device") {
+      void localModelState({ image }).then((m) => { const p = placeOf(mode, m); if (p && !answered) onPlace(p); }, () => undefined);
+    }
+  }
   const request = prompt as string | Part[];
   const { text, inferenceSource } = opts.onText
     ? await streamText(() => model.generateContentStream(request), opts.onText)
     : await withRetry(() => model.generateContent(request)).then((r) => ({ text: r.response.text(), inferenceSource: r.response.inferenceSource }));
+  answered = true;
   const data = (schema ? JSON.parse(stripFence(text)) : text) as T;
   const source = sourceOf(inferenceSource, decision, mode);
   // Why it ran THERE, this time (the chip's reason), when the router could have placed it either way. Read after the

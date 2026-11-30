@@ -12,7 +12,7 @@ vi.mock("./firebase", () => ({
   remoteValue: (s: unknown, key: string) => remoteValue(s, key),
 }));
 
-const { causeOf, run } = await import("./ai");
+const { causeOf, placeOf, run } = await import("./ai");
 
 const setModel = (state: string | null) => {
   if (state) (globalThis as { LanguageModel?: unknown }).LanguageModel = { availability: async () => state };
@@ -53,5 +53,71 @@ describe("run: the reason is the cause of this run", () => {
     getGenerativeModel.mockReturnValue({ generateContent: async () => ({ response: { text: () => "hi", inferenceSource: "on_device" } }) });
     const r = await run("simplifyBlocks", "a page", null);
     expect(r.reason).toBe("Ran on this device. Nothing was sent.");
+  });
+});
+
+// U-45: the loading line names where the work runs before the answer, only when that is certain.
+describe("placeOf: where a run works before it answers", () => {
+  it("a pinned task is where it is pinned; a cloud-first task starts in the cloud", () => {
+    expect(placeOf("only_on_device", null)).toBe("device");
+    expect(placeOf("only_in_cloud", null)).toBe("cloud");
+    expect(placeOf("prefer_in_cloud", null)).toBe("cloud");
+  });
+  it("a device-first task waits for the model state: on the device only when the model is ready", () => {
+    expect(placeOf("prefer_on_device", null)).toBeNull();
+    expect(placeOf("prefer_on_device", "available")).toBe("device");
+    for (const m of ["unavailable", "downloadable", "downloading"] as const) expect(placeOf("prefer_on_device", m)).toBe("cloud");
+  });
+  it("an unknown mode names no place", () => {
+    expect(placeOf("something_else", "available")).toBeNull();
+  });
+});
+
+describe("run: onPlace says where it works while it works", () => {
+  afterEach(() => { getGenerativeModel.mockReset(); setModel(null); });
+
+  it("a device-first task with the model ready: on this device, before the answer", async () => {
+    setModel("available");
+    const seen: string[] = [];
+    let answered = false;
+    getGenerativeModel.mockReturnValue({
+      generateContent: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        answered = true;
+        return { response: { text: () => "hi", inferenceSource: "on_device" } };
+      },
+    });
+    await run("simplifyBlocks", "a page", null, {}, { onPlace: (p) => { expect(answered).toBe(false); seen.push(p); } });
+    expect(seen).toEqual(["device"]);
+  });
+
+  it("a device-first task without a ready model: in the cloud", async () => {
+    setModel("downloadable");
+    const seen: string[] = [];
+    getGenerativeModel.mockReturnValue({
+      generateContent: async () => { await new Promise((r) => setTimeout(r, 5)); return { response: { text: () => "hi", inferenceSource: "in_cloud" } }; },
+    });
+    await run("simplifyBlocks", "a page", null, {}, { onPlace: (p) => seen.push(p) });
+    expect(seen).toEqual(["cloud"]);
+  });
+
+  it("never names a place after the answer is in", async () => {
+    setModel("available");
+    let release: (s: string) => void = () => undefined;
+    (globalThis as { LanguageModel?: unknown }).LanguageModel = { availability: () => new Promise<string>((r) => { release = r; }) };
+    const seen: string[] = [];
+    getGenerativeModel.mockReturnValue({ generateContent: async () => ({ response: { text: () => "hi", inferenceSource: "on_device" } }) });
+    await run("simplifyBlocks", "a page", null, {}, { onPlace: (p) => seen.push(p) });
+    release("available");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([]);
+  });
+
+  it("a values task is on this device at once", async () => {
+    setModel("available");
+    const seen: string[] = [];
+    getGenerativeModel.mockReturnValue({ generateContent: async () => ({ response: { text: () => "hi", inferenceSource: "on_device" } }) });
+    await run("suggestValue", "a field", null, {}, { onPlace: (p) => seen.push(p) });
+    expect(seen).toEqual(["device"]);
   });
 });

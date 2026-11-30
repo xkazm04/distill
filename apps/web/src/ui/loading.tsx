@@ -4,6 +4,7 @@
 // turns them off. Content that arrives enters with `enter(i)`: a short rise and fade, staggered by its index.
 import type { CSSProperties } from "react";
 import type { Block } from "@distill/engine";
+import type { WorkPlace } from "../ai";
 
 /** Stagger index for an entering element (the CSS reads --i). Capped, so a long page does not wait for its tail. */
 export const enter = (i: number): CSSProperties => ({ "--i": Math.min(i, 10) }) as CSSProperties;
@@ -95,5 +96,20 @@ export function LayoutSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+const PLACE_WORDS: Record<WorkPlace, string> = { device: "on this device", cloud: "in the cloud", agent: "by your agent" };
+
+/**
+ * The one status line above a skeleton: what is being made and, once it is certain, where the work runs ("Building a
+ * clearer layout - on this device..."). `place` comes from the run's `onPlace` (never a guess); without it the line
+ * names no place. The source chip on the result stays the authority on where it RAN.
+ */
+export function WorkStatus({ what, place }: { what: string; place: WorkPlace | null }) {
+  return (
+    <p role="status" className="ws-work" data-testid="work-status" data-place={place ?? undefined}>
+      {what}{place ? ` - ${PLACE_WORDS[place]}` : ""}...
+    </p>
   );
 }

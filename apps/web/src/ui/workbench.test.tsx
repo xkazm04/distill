@@ -447,7 +447,10 @@ describe("loading never looks frozen", () => {
     await mount(new FakeHost());
     expect(q("skeleton")).not.toBeNull();
     expect(q("skeleton")?.getAttribute("aria-hidden")).toBe("true");
-    expect(el.querySelector('.ws-read .ws-toolbar [role="status"]')?.textContent).toBe("Making this easier to read...");
+    // One status line, right above the skeleton (not in the toolbar); no place is named until the run says it.
+    expect(el.querySelector('.ws-read .ws-toolbar [role="status"]')).toBeNull();
+    expect(q("work-status")?.textContent).toBe("Making this easier to read...");
+    expect(q("work-status")?.nextElementSibling?.nextElementSibling).toBe(q("skeleton"));
     await act(async () => release());
     await settle();
     expect(q("skeleton")).toBeNull();

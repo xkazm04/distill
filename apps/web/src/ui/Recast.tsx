@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { PageModel, RecastNode, RepairResult } from "@distill/engine";
-import { aiAvailable, run } from "../ai";
+import { aiAvailable, run, type WorkPlace } from "../ai";
 import { useAgentActive } from "./agentQueue";
 import { enabledRecastKinds } from "./config";
 import { engine } from "./engine";
 import { AiProblem, SourceChip, type AiMeta } from "./chips";
-import { enter, LayoutSkeleton } from "./loading";
+import { enter, LayoutSkeleton, WorkStatus } from "./loading";
 
 /** The first words of a block, to name it on a "From the page" link. */
 export function blockSnippet(text: string | undefined, words = 6): string {
@@ -178,6 +178,8 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
   const [repair, setRepair] = useState<RepairResult | null>(() => built.get(key)?.repair ?? null);
   const [meta, setMeta] = useState<AiMeta | null>(() => built.get(key)?.meta ?? null);
   const [busy, setBusy] = useState(false);
+  /** Where the layout is being built, once that is certain (the loading line); the chip says where it ran. */
+  const [place, setPlace] = useState<WorkPlace | null>(null);
   const [error, setError] = useState<unknown>(null);
   /** Bumped by "Try again" and by "Rebuild the layout" (which first forgets the kept layout), to build again. */
   const [attempt, setAttempt] = useState(0);
@@ -194,11 +196,12 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
     if (!enabled || !canAi || page.blocks.length === 0) return;
     let live = true;
     setBusy(true);
+    setPlace(null);
     (async () => {
       try {
         const kinds = await enabledRecastKinds();
         const prompt = await engine.prompts.recast(page, kinds);
-        const r = await run<unknown>("recast", prompt, engine.schemas.recast, { page, kinds });
+        const r = await run<unknown>("recast", prompt, engine.schemas.recast, { page, kinds }, { onPlace: (p) => { if (live) setPlace(p); } });
         const fixed = await engine.validateAndRepair(r.data, kinds); // the ONE door
         const m: AiMeta = { source: r.source, reason: r.reason, ms: r.ms };
         remember(key, { repair: fixed, meta: m });
@@ -236,7 +239,7 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
         </div>
         {/* One status line, right above the shape of what is coming (not in the toolbar's far corner). */}
         <div className="ws-content">
-          <p role="status" className="ws-status ws-wait">Building a clearer layout...</p>
+          <WorkStatus what="Building a clearer layout" place={place} />
           <LayoutSkeleton />
         </div>
       </section>

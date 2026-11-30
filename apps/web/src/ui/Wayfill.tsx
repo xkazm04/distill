@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LocalModelState, AccountRow, AccountStatus, FieldError, FieldStructure, FormErrors, FormGuide, FormStructure, FormValues, GuideQuote, UserSettingsDoc, Wizard, WizardOption, WizardStep } from "@distill/engine";
-import { AI_WORDS, aiAvailable, aiWords, run, toAiError } from "../ai";
+import { AI_WORDS, aiAvailable, aiWords, run, toAiError, type WorkPlace } from "../ai";
 import { isFirebaseConfigured } from "../firebase";
 import { getFormGuide, saveFormGuide } from "./data";
 import { engine } from "./engine";
@@ -12,7 +12,7 @@ import { clearProfile, loadProfile, rememberAnswers } from "./profile";
 import { clearPapers, loadPapers, proposePapers, rememberPapers } from "./papers";
 import { alreadyIn, languageName, toFormLanguage, translatorState } from "../translator";
 import { SourceChip, type AiMeta } from "./chips";
-import { WizardSkeleton } from "./loading";
+import { WizardSkeleton, WorkStatus } from "./loading";
 import { formProblemOf, type FormProblem, type PageHost } from "./host";
 import type { LocalModel } from "./useLocalModel";
 import { MeaningAsk, MeaningBody, MyFormWords, useFormWords, useMeanings } from "./wayfillWords";
@@ -336,7 +336,7 @@ function optionLabels(step: WizardStep | undefined, fieldId: string): Record<str
 
 /** Steps from the normal path (the model, else the form's own labels) for a structure: the whole form, or only the
  *  fields a library guide does not cover. `cache` also tries this person's saved guide first (whole forms only). */
-async function pathWizard(s: FormStructure, readerLang: string, cache: boolean): Promise<{ wizard: Wizard; origin: PathOrigin }> {
+async function pathWizard(s: FormStructure, readerLang: string, cache: boolean, onPlace?: (p: WorkPlace) => void): Promise<{ wizard: Wizard; origin: PathOrigin }> {
   let failure: unknown = null;
   try {
     const cached = cache && isFirebaseConfigured() ? await getFormGuide(s.fingerprint).catch(() => null) : null;
@@ -347,7 +347,7 @@ async function pathWizard(s: FormStructure, readerLang: string, cache: boolean):
     }
     if (aiAvailable()) {
       const prompt = await engine.prompts.buildWizard(s, readerLang);
-      const r = await run<unknown>("buildWizard", prompt, engine.schemas.wizard, { structure: s, readerLang });
+      const r = await run<unknown>("buildWizard", prompt, engine.schemas.wizard, { structure: s, readerLang }, { onPlace });
       // The door counts the option labels it could not keep; the count is shown with the steps.
       const { wizard: parsed, droppedOptions } = engine.readWizard(r.data, s, readerLang);
       if (parsed.steps.length) {
@@ -365,7 +365,7 @@ async function pathWizard(s: FormStructure, readerLang: string, cache: boolean):
 
 /** The library guide for this form in the reader's language, with the normal path's steps for any field it does not
  *  cover; null when no usable guide matches. */
-async function libraryWizard(s: FormStructure, readerLang: string, guides: GuideLibrary): Promise<{ wizard: Wizard; origin: GuideOrigin } | null> {
+async function libraryWizard(s: FormStructure, readerLang: string, guides: GuideLibrary, onPlace?: (p: WorkPlace) => void): Promise<{ wizard: Wizard; origin: GuideOrigin } | null> {
   const lib = await guides.load();
   const m = engine.matchGuide(s, lib, { drafts: guides.drafts });
   const g = m ? engine.guideWizard(m, s, readerLang) : null;
@@ -373,7 +373,7 @@ async function libraryWizard(s: FormStructure, readerLang: string, guides: Guide
   let wizard = g.wizard;
   let rest: PathOrigin | null = null;
   if (g.rest.length) {
-    const other = await pathWizard(engine.narrowStructure(s, g.rest), readerLang, false);
+    const other = await pathWizard(engine.narrowStructure(s, g.rest), readerLang, false, onPlace);
     wizard = engine.mergeWizards(s, g.wizard, other.wizard).wizard;
     rest = other.origin;
   }
@@ -392,6 +392,8 @@ function PathChip({ origin }: { origin: PathOrigin }) {
 
 export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep, guideStore, reloadKey = 0, changeKey = 0, guides }: Props) {
   const [phase, setPhase] = useState<"loading" | "noform" | "ready">("loading");
+  /** Where the steps are being made, once that is certain (the loading line); the chip says where they were made. */
+  const [place, setPlace] = useState<WorkPlace | null>(null);
   const [noForm, setNoForm] = useState<NoForm>("none");
   const [formProblem, setFormProblem] = useState<FormProblem | null>(null);
   /** The host's note for this form, shown above every step (a print-only PDF: Distill found the places itself). */
@@ -459,6 +461,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
   useEffect(() => {
     let live = true;
     setPhase("loading");
+    setPlace(null);
+    const onPlace = (p: WorkPlace) => { if (live) setPlace(p); };
     (async () => {
       let s: FormStructure;
       try {
@@ -484,8 +488,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
       const present = await host.readValues(s).catch(() => ({}) as FormValues);
       // Precedence: a guide from the library (checked by a person), then this person's saved guide, then the model,
       // then the form's own labels. The library is matched here, on this device.
-      const fromLibrary = guides ? await libraryWizard(s, settings.readerLang, guides).catch((e: unknown) => { console.warn("[distill] guide library:", e); return null; }) : null;
-      const built = fromLibrary ?? (await pathWizard(s, settings.readerLang, true));
+      const fromLibrary = guides ? await libraryWizard(s, settings.readerLang, guides, onPlace).catch((e: unknown) => { console.warn("[distill] guide library:", e); return null; }) : null;
+      const built = fromLibrary ?? (await pathWizard(s, settings.readerLang, true, onPlace));
       const w: Wizard = built.wizard;
       const o: Origin = built.origin;
       // The place and answers kept for this same form (a reload); else answers carried over by label from the previous
@@ -732,7 +736,8 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         <div className="ws-toolbar">
           <h2 id="wf-h" className="ws-tool-label">Fill</h2>
         </div>
-        <div className="ws-content"><WizardSkeleton /></div>
+        {/* One status line, right above the shape of what is coming (not in the toolbar's far corner). */}
+        <div className="ws-content"><WorkStatus what="Reading the form and making the steps" place={place} /><WizardSkeleton /></div>
       </section>
     );
   }
