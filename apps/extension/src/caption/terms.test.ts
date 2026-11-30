@@ -82,6 +82,13 @@ describe("setTerms", () => {
     expect(setTerms(page(`<p>Schůze bude 15. 3. 2026, vstupné 5 EUR.</p>`), on({ rates: undefined }))).toEqual({ prices: 0, dates: 1 });
   });
 
+  it("never writes a date in a heading h1-h3 or in a block Translate changed; prices still go there (U-57)", () => {
+    const ctx = page(`<h1>Nové linky od 15. 3. 2026</h1><h4>Schůze 16. 3. 2026</h4><p data-distill-translated>From 15 March 2026, 50 Kč.</p><p>Schůze bude 17. 3. 2026.</p>`);
+    expect(setTerms(ctx, on())).toEqual({ prices: 1, dates: 2 });
+    const dates = termsReport(document).filter((t) => t.kind === "date").map((t) => t.words);
+    expect(dates).toEqual(["16. 3. 2026", "17. 3. 2026"]);
+  });
+
   it("leaves forms, code and Distill's hidden boxes alone", () => {
     const ctx = page(`<p>Cena 100 Kč</p><form><label>Částka 200 Kč</label></form><pre>300 Kč</pre><div data-distill-hide>400 Kč</div>`);
     expect(setTerms(ctx, on()).prices).toBe(1);

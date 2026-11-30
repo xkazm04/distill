@@ -232,6 +232,11 @@ function takeOut(): void {
  *  be written (no rates), omitted when none (U-07: the rates' failure is said only where it hides something). */
 type Written = { prices: number; dates: number; unpriced?: number };
 
+/** U-57: where a date may be written your way. Never in a block Translate changed (its date is in your words already,
+ *  and a gloss would repeat it) nor in a heading h1-h3 (a gloss there grows the title by a line, a jump in the layout). */
+export const NO_DATE_GLOSS = `h1, h2, h3, [${TRANSLATED}]`;
+const glossDates = (node: Text): boolean => !node.parentElement?.closest(NO_DATE_GLOSS);
+
 function putIn(ctx: CleanContext): Written {
   const s = state;
   if (!s || !s.req.on || ctx.doc.documentElement.hasAttribute(ORIGINAL)) return { prices: 0, dates: 0 };
@@ -249,7 +254,7 @@ function putIn(ctx: CleanContext): Written {
     for (const node of nodes) {
       if (!node.isConnected) continue;
       if (!s.req.rates) unpriced += findPrices(node.data, lang).filter((p) => p.currency !== currency).length;
-      const adds = additions(node.data, { lang, locale, currency, rates: s.req.rates, dates, extra: inTables.get(node) });
+      const adds = additions(node.data, { lang, locale, currency, rates: s.req.rates, dates: dates && glossDates(node), extra: inTables.get(node) });
       const split = adds.length ? wrap(ctx.doc, node, adds) : null;
       if (!split) continue;
       s.splits.push(split);

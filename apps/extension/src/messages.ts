@@ -108,6 +108,9 @@ export type ContentRequest =
   | { type: "distill:caption:markActions"; on: boolean }
   /** From the caption: scroll to one action's words and flash them (r3-09). */
   | { type: "distill:caption:showAction"; id: string }
+  /** From the caption (U-57, D4): which of More's lists is shown now, so the page draws their quiet marks only then:
+   *  the claims' lines while the claims show, the things to do's lines while those show. Both false when More closes. */
+  | { type: "distill:caption:marksFor"; claims: boolean; actions: boolean }
   // ---- spark universal-core, round 4 ----
   /** From the caption: a form's own words to translate (labels, hints, placeholders, options, buttons), never a value
    *  and never an error message (r4-04). Ids `f0...`. */
@@ -312,6 +315,7 @@ export interface ContentReplies {
   "distill:caption:actions": ActionItem[];
   "distill:caption:markActions": { marked: number };
   "distill:caption:showAction": { found: boolean };
+  "distill:caption:marksFor": { ok: true };
   // round 4
   "distill:caption:formText": TextBlock[];
   "distill:caption:formTranslated": { applied: number };
@@ -321,7 +325,8 @@ export interface ContentReplies {
   "distill:caption:explainShow": { ok: true };
   "distill:caption:video": VideoInfo | null;
   "distill:caption:seek": { ok: boolean };
-  "distill:caption:product": ProductFacts | null;
+  /** `onScreen` (U-66): the facts whose place is in view above the strip now. */
+  "distill:caption:product": (ProductFacts & { onScreen?: string[] }) | null;
   "distill:caption:showProduct": { found: boolean };
   "distill:caption:tour": { found: boolean };
 }

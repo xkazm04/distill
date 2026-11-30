@@ -1,17 +1,18 @@
 // Round 3, card 9 (r3-09): what this page asks of you, the page side. Reads the main text (mainTextBlocks, the blocks
 // readMainText names), finds the actions there (engine findActions: deadlines, sums to pay, what to bring, contacts and
 // hours, by patterns, no AI), adds the ways to reach someone that round 1's contact finder (findContacts) sees in the
-// visible page around the main text, keeps where each was found, paints a light highlight on their exact words and
-// scrolls to one.
+// visible page around the main text, keeps where each was found, underlines their exact words and scrolls to one.
 //
 // The highlights are CSS Custom Highlights (as caption/claims.ts): ranges over the page's own text nodes, no element
 // added or split. Original takes them off and Back to Distill puts them back; close takes everything away
-// (page.ts calls clearActions). Page words only: findContacts and mainTextBlocks never read a form field.
+// (page.ts calls clearActions). Page words only: findContacts and mainTextBlocks never read a form field. U-57 (D4):
+// the lines are drawn only while the things to do are asked for (More shows them, a tour runs, or "Keep marks on the
+// page" is on: marks.ts marksShown); Show me always shows.
 import { findActions, findContacts, type FoundAction } from "@distill/engine";
 import type { ActionItem } from "../messages";
 import type { CleanContext } from "./context";
 import { markOnPage } from "./contact";
-import { ACTIVE_PRIORITY, activeCss, QUIET_PRIORITY, WASH_MAX, washCss, washOn } from "./marks";
+import { ACTIVE_PRIORITY, actionLineCss, activeCss, marksShown, QUIET_PRIORITY } from "./marks";
 import { TEXT_SPLIT_EVENT } from "./textSplit";
 import { mainTextBlocks } from "./translate";
 
@@ -29,10 +30,9 @@ const REMARK_MS = 120;
 /** At most this many ways to reach someone are added from the contact finder (the main text's own come first). */
 const MAX_CONTACTS = 4;
 
-// r5-07: the marks come from caption/marks.ts. Quiet: a light wash in the system's find-in-page colour (no colour of
-// Distill's on the page), as strong as the page's text allows (washOn: a dark page with grey text gets a fainter one).
-// Active: Show me in the full find-in-page colours.
-const css = (wash: number) => [washCss(ACTION_HIGHLIGHT, wash), activeCss(SHOW_HIGHLIGHT)].join("\n");
+// r5-07: the marks come from caption/marks.ts. Quiet (U-57): a line under the words in the text's own colour, never a
+// fill over them (no colour of Distill's on the page). Active: Show me in the full find-in-page colours.
+const CSS = [actionLineCss(ACTION_HIGHLIGHT), activeCss(SHOW_HIGHLIGHT)].join("\n");
 
 export interface Where { el: Element; nodes: Text[] }
 interface Known { item: ActionItem; where: Where }
@@ -254,17 +254,11 @@ export function spanOfWords(flat: string, want: string): [number, number] | null
   return best;
 }
 
-/** The style sheet, with the wash at `wash` percent (kept as it is when no strength is given). */
-function ensureStyle(doc: Document, wash?: number): void {
-  const have = doc.getElementById(STYLE_ID);
-  if (have) {
-    const text = wash === undefined ? null : css(wash);
-    if (text && have.textContent !== text) have.textContent = text;
-    return;
-  }
+function ensureStyle(doc: Document): void {
+  if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = css(wash ?? WASH_MAX);
+  style.textContent = CSS;
   (doc.head ?? doc.documentElement).append(style);
 }
 
@@ -285,12 +279,8 @@ function paint(doc: Document): number {
     onBlock.set(where.el, [...(onBlock.get(where.el) ?? []), item.id]);
   }
   for (const [el, ids] of onBlock) el.setAttribute(ACTION_ATTR, ids.join(" "));
-  if (reg && H && ranges.length && !doc.documentElement.hasAttribute(ORIGINAL)) {
-    // r5-07: the wash as strong as the text under it allows, on the page as it looks now (Dark page on or off).
-    ensureStyle(doc, washOn(ranges.map((r) => {
-      const c = r.startContainer;
-      return c.nodeType === 1 ? (c as Element) : (c.parentElement ?? doc.documentElement);
-    })));
+  if (reg && H && ranges.length && !doc.documentElement.hasAttribute(ORIGINAL) && marksShown("actions")) {
+    ensureStyle(doc);
     const h = new H(...ranges);
     h.priority = QUIET_PRIORITY;
     reg.set(ACTION_HIGHLIGHT, h);
@@ -340,6 +330,11 @@ export function markActions(doc: Document, on: boolean): number {
   const n = paint(doc);
   watch(doc);
   return n;
+}
+
+/** U-57: the lines drawn or taken off as asked now (marks.ts marksShown), on the text as it stands. */
+export function repaintActions(doc: Document): void {
+  if (marks) paint(doc);
 }
 
 /** Scrolls to action `id`'s words and flashes them; when its words are not there as written (a translation shows),

@@ -64,9 +64,15 @@ test("claims and gist: an English article gets its claims underlined, counted, l
   await expect(chip).toHaveAttribute("data-claims", /^6\/\d+$/);
   await expect(chip).toHaveAttribute("data-claims-marked", "6");
 
+  // U-57 (D4): found and named on their blocks, but no line until the claims are asked for. More opens on Check (an
+  // article with claims, r5-02) and the lines go on.
+  expect((await marks(page)).ranges).toBe(0);
+  await openMore(frame);
+  await expect(frame.getByTestId("cap-tab-check")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(async () => (await marks(page)).ranges).toBe(6);
+
   // The marks: six ranges over the page's own sentences; the DOM keeps every element, link and word.
   const m = await marks(page);
-  expect(m.ranges).toBe(6);
   expect(m.texts).toContain("Councillors approved the plan by 31 votes to 12 after a debate that lasted almost five hours.");
   expect(m.texts.some((t) => t.startsWith("According to a study by the Harbour City Transport Institute"))).toBe(true);
   expect(m.texts.some((t) => t.startsWith("\"This is the most important decision"))).toBe(true);
@@ -83,9 +89,9 @@ test("claims and gist: an English article gets its claims underlined, counted, l
 
   // More, This page: the gist, three points, each from a sentence of the article, and where it was written. (r5-02:
   // an article with claims opens More on Check; the gist leads This page.)
-  await openMore(frame);
-  await expect(frame.getByTestId("cap-tab-check")).toHaveAttribute("aria-selected", "true");
   await showPart(frame, "cap-gist");
+  // U-57: This page shows no claims: their lines go off.
+  await expect.poll(async () => (await marks(page)).ranges).toBe(0);
   const gist = frame.getByTestId("cap-gist");
   await expect(gist).toHaveAttribute("data-phase", "ready");
   await expect(frame.getByTestId("cap-gist-point")).toHaveCount(3);
@@ -128,12 +134,15 @@ test("claims and gist: an English article gets its claims underlined, counted, l
   expect(shown && shown.top >= 0 && shown.bottom <= shown.h * 0.55).toBe(true); // above the strip with More open
   await shot(page, "r2-01-demo-more");
 
-  // Original: no marks; Back to Distill: the marks again.
+  // Original: no marks (it closes More); Back to Distill, then Check again: the marks again.
   await frame.getByTestId("cap-original").click();
   await expect(frame.getByTestId("cap-back")).toBeVisible();
   await expect.poll(async () => (await marks(page)).ranges).toBe(0);
   expect(await article(page)).toBe(before);
   await frame.getByTestId("cap-back").click();
+  await page.waitForTimeout(400);
+  expect((await marks(page)).ranges).toBe(0); // U-57: More shut, nothing asks for them
+  await openMore(frame, "cap-claims");
   await expect.poll(async () => (await marks(page)).ranges).toBe(6);
 
   // Close: nothing left behind, to the byte.
@@ -157,6 +166,8 @@ test("claims: the marks follow a translation in and out (Keep Czech, Show Englis
   await expect(status).toHaveText(/^Removed \d+ distractions · Translated from Czech · \d+ claims? to check · 1 thing to do$/, { timeout: 15_000 });
   const n = Number(/(\d+) claims? to check/.exec((await status.textContent()) ?? "")?.[1]);
   expect(n).toBeGreaterThanOrEqual(2);
+  // U-57: the lines show while the claims are shown in More.
+  await openMore(frame, "cap-claims");
   await expect.poll(async () => (await marks(page)).ranges).toBe(n);
   // r3-07 writes the page's dates your way just after the translation lands: splitting a text node moves a mark's
   // range for a moment, and the marks are found again 120 ms later (caption/textSplit.ts). Read them once they hold.
