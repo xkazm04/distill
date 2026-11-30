@@ -335,8 +335,8 @@ export interface ContentReplies {
   "distill:caption:explainShow": { ok: true };
   "distill:caption:video": VideoInfo | null;
   "distill:caption:seek": { ok: boolean };
-  /** `onScreen` (U-66): the facts whose place is in view above the strip now. */
-  "distill:caption:product": (ProductFacts & { onScreen?: string[] }) | null;
+  /** `onPage` (U-66): the facts the person can read on the page as Distill shows it (drawn, not in a part Clean hid). */
+  "distill:caption:product": (ProductFacts & { onPage?: string[] }) | null;
   "distill:caption:showProduct": { found: boolean };
   "distill:caption:tour": { found: boolean };
 }
