@@ -1,7 +1,7 @@
 // Tours started by hand (r4-08), the frame side: which tours are offered, their steps in order, and the strip's line.
 import { describe, expect, it } from "vitest";
 import type { ActionItem, ContactItem } from "../../messages";
-import { buildTours, MIN_TOUR_STEPS, stepLine, type TourInput } from "./Tours";
+import { buildTours, MIN_TOUR_STEPS, phoneCount, phoneKind, phoneStep, stepLine, type TourInput } from "./Tours";
 
 const NOW = new Date("2026-11-23T12:00:00Z");
 const none: TourInput = { gist: [], claims: [], byline: null, actions: [], contacts: [] };
@@ -113,5 +113,17 @@ describe("stepLine", () => {
   });
   it("says when a step is no longer on the page", () => {
     expect(stepLine({ tour, index: 0, found: false })).toBe("Step 1 of 4 · Hours: Po, St 8:00 - 17:00 (no longer on the page)");
+  });
+});
+
+describe("the phone's tour line (U-60)", () => {
+  const tour = buildTours(VILLAGE, NOW).find((t) => t.id === "call")!;
+  it("is the counter and the step's kind; the counter is a piece of its own, so it never gives way", () => {
+    expect(phoneStep({ tour, index: 0, found: true })).toBe("1 of 4 · Hours");
+    expect(phoneCount({ tour, index: 0, found: true })).toBe("1 of 4");
+    expect(phoneKind({ tour, index: 0, found: true })).toBe("Hours");
+  });
+  it("keeps the whole label when no kind comes before a colon", () => {
+    expect(phoneKind({ tour, index: 1, found: true })).toBe("Call 377 912 345");
   });
 });
