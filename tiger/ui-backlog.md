@@ -11,17 +11,18 @@ Every scanner ran the real UI. They covered 1280×900 and 390×844, light and da
 ## Status: built 2026-11-29/30 (waves A-D merged to master)
 
 All 60 items built through 8 builders in 4 waves. Gates on merged master: `npm run check` green; full extension e2e 176 passed, 16 skipped, 1 failed (the pre-existing `caption-translate.spec.ts:28`, see backlog.md).
-Left partial, on purpose:
-- U-35: the views are still named "Read / Fill a form / New layout". Renaming them reaches Home copy and many specs.
-- U-45: the loading line does not name where the work runs. The router only knows after the run.
-- U-46: the optional "What do I have to do?" button.
-- U-47: the Home footer link targets.
-- U-66: Video chapters were left as they are, because they are controls, not repeated facts.
-- U-67: the status wording is not rebuilt from the sentence and chips, because about 170 spec matches depend on it.
-- More's body is capped at 45vh, which is about 270 px at 1280×900.
-- The phone tour row still cuts "2 of 7 ...".
+The partial items were finished on 2026-11-30:
+- U-35: one name per view (Read / Fill / Layout), in the web app and the extension.
+- U-45: the loading line names where the work runs, but only once that is certain.
+- U-46: short pasted text offers "What do I have to do?", which opens Layout.
+- U-47: every summary is at least 2rem tall and the checklist boxes are 1.25rem.
+- More gets min(60vh, 480px) of body: with More open, the strip may take 60% of the window, and it re-clamps when the window resizes.
+- The phone tour line reads "2 of 7 · Main point", and the counter never cuts.
+- U-66: Product names the facts the page already shows in one line, with "Show me the price".
+- U-67: a screen reader hears one composed status line (`cap-spoken`). The visible copy is unchanged.
+Still open: the device-first loading line says "on this device" while the model tries there, even if the SDK then falls back to the cloud. The result chip stays the authority.
 
-Flaky under load: the web unit tests `printOnly.test` and `handrail.test`, and `caption-marks.spec.ts:174`. Each passes alone.
+Flaky under load: `handrail.test` and `caption-marks.spec.ts:174`, each passes alone. `printOnly.test` now waits for its steps to load and is no longer flaky.
 
 ## Root causes (what all four reports agree on)
 
