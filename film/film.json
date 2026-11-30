@@ -22,7 +22,7 @@
       {
         "id": "bed",
         "from": {
-          "beat": "intro",
+          "beat": "hello",
           "edge": "start"
         },
         "to": {
@@ -57,6 +57,25 @@
     ]
   },
   "beats": [
+    {
+      "id": "hello",
+      "chapter": "open",
+      "line": "Hi, and welcome. This is Distill, our entry for the Build with Hybrid AI challenge. Over the next two and a half minutes, we'll show you how it turns the web into only what matters.",
+      "settleMs": 8000,
+      "moments": [
+        {
+          "id": "hello-title",
+          "tier": 1,
+          "kind": "plate",
+          "component": "TitleSlam",
+          "props": {
+            "kicker": "Build with Hybrid AI · 2026",
+            "title": "Distill",
+            "meta": "Only what matters, on your device first"
+          }
+        }
+      ]
+    },
     {
       "id": "intro",
       "chapter": "open",
@@ -103,9 +122,75 @@
       ]
     },
     {
+      "id": "news",
+      "chapter": "demo",
+      "line": "Let's start in English, with a local news story. One click on Distill, and Gemini Nano reads it right on this laptop: the page is cleaned, and the claims worth checking are underlined.",
+      "settleMs": 7000,
+      "capture": {
+        "beat": "news-clean",
+        "targets": [
+          "[data-testid=cap-chip]"
+        ]
+      },
+      "moments": [
+        {
+          "id": "news-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Read",
+            "subtitle": "Chrome extension, Gemini Nano on device"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "chapter": "demo",
+      "line": "Ask the page a question, and the answer comes only from the page's own text, on the device. Show me points to the sentence it came from.",
+      "settleMs": 8000,
+      "capture": {
+        "beat": "news-ask"
+      },
+      "moments": [
+        {
+          "id": "ask-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Ask",
+            "subtitle": "Your question never leaves the device"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "chapter": "demo",
+      "line": "On a shop page, the price, stock, delivery and returns come together in one line, and Show me the price takes you straight to it.",
+      "settleMs": 7000,
+      "capture": {
+        "beat": "shop-price"
+      },
+      "moments": [
+        {
+          "id": "shop-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Shop",
+            "subtitle": "The facts the page already shows, in one line"
+          }
+        }
+      ]
+    },
+    {
       "id": "page",
       "chapter": "demo",
-      "line": "Here's a Czech village newsletter. One click, and the clutter is gone and the page reads in English, translated right here on the laptop. The chip says where it ran: on this device.",
+      "line": "Now a page in a language you don't read: a Czech village newsletter. Distill translates it in place, right on the laptop, into plain English. The chip says where it ran: on this device.",
       "settleMs": 6000,
       "capture": {
         "beat": "page-translate",
@@ -120,8 +205,8 @@
           "kind": "plate",
           "component": "LowerThird",
           "props": {
-            "title": "Read",
-            "subtitle": "Chrome extension, Gemini Nano on device"
+            "title": "Translate",
+            "subtitle": "In place, on device"
           }
         }
       ]

@@ -184,6 +184,70 @@ async function rectOf(locator, dx = 0) {
 
 /** Each beat: prepare (off camera), then act (on camera); returns { endAt, rects, record, pages }. */
 const BEATS = {
+  async "news-clean"() {
+    const { page, id } = await openTab(`${SITE}/demo/caption-claims.html`);
+    state.story = { page, id };
+    const rec = new Recorder(page, "news-clean");
+    await rec.start(); await sleep(2500);
+    const actAt = Date.now();
+    await startCaption(id);
+    const frame = await captionFrame(page);
+    state.story.frame = frame;
+    await frame.getByTestId("cap-status").filter({ hasText: /claims? to check/ }).waitFor({ timeout: 120000 }).catch(() => undefined);
+    const status = (await frame.getByTestId("cap-status").textContent().catch(() => "")) ?? "";
+    const chip = (await frame.getByTestId("cap-chip").textContent().catch(() => "")) ?? "";
+    expect("news", /claims? to check/.test(status), `the claims were found (status "${status}")`);
+    expect("news", /device/i.test(chip), `chip says on this device (was "${chip}")`);
+    const endAt = Date.now() + 5000; await sleep(5000);
+    return { recs: [rec], actAt, endAt, rects: { "[data-testid=cap-chip]": await rectOf(frame.getByTestId("cap-chip")) }, record: { status, chip } };
+  },
+  async "news-ask"() {
+    const { page, frame } = state.story;
+    await frame.getByTestId("cap-more-btn").click();
+    await sleep(600);
+    await frame.getByTestId("cap-tab-page").click().catch(() => undefined);
+    const input = frame.getByTestId("cap-ask-input");
+    await input.waitFor({ timeout: 20000 }).catch(() => undefined);
+    const rec = new Recorder(page, "news-ask");
+    await rec.start(); await sleep(700);
+    const actAt = Date.now();
+    await input.click();
+    await input.pressSequentially("When will the first trams run?", { delay: 50 });
+    await sleep(400);
+    await frame.getByTestId("cap-ask-go").click();
+    const answer = frame.getByTestId("cap-ask-answer");
+    await answer.waitFor({ timeout: 120000 }).catch(() => undefined);
+    await frame.getByTestId("cap-ask-show").waitFor({ timeout: 60000 }).catch(() => undefined);
+    const text = (await answer.innerText().catch(() => "")) ?? "";
+    expect("ask", /2030/.test(text), `the answer names 2030 (was "${text.slice(0, 120)}")`);
+    expect("ask", (await answer.getAttribute("data-src").catch(() => "")) === "on_device", "the answer ran on the device");
+    await sleep(1200);
+    await frame.getByTestId("cap-ask-show").click().catch(() => undefined);
+    const endAt = Date.now() + 3200; await sleep(3200);
+    return { recs: [rec], actAt, endAt, rects: {}, record: { answer: text.slice(0, 200) }, close: [page] };
+  },
+  async "shop-price"() {
+    const { page, id } = await openTab(`${SITE}/demo/caption-shop-en.html`);
+    await startCaption(id);
+    const frame = await captionFrame(page);
+    await frame.getByTestId("cap-status").waitFor({ timeout: 60000 }).catch(() => undefined);
+    await sleep(2500);
+    // Scrolled away from the price, so Show me the price has somewhere to take you.
+    await page.mouse.wheel(0, 900).catch(() => undefined);
+    await sleep(800);
+    const rec = new Recorder(page, "shop-price");
+    await rec.start(); await sleep(700);
+    const actAt = Date.now();
+    await frame.getByTestId("cap-more-btn").click();
+    const show = frame.getByTestId("cap-product-seen-show");
+    await show.waitFor({ timeout: 30000 }).catch(() => undefined);
+    const line = (await frame.getByTestId("cap-product-seen").textContent().catch(() => "")) ?? "";
+    expect("shop", /price/i.test(line) && /Show me the price/.test(line), `the facts line with Show me the price (was "${line}")`);
+    await sleep(2200);
+    await show.click().catch(() => undefined);
+    const endAt = Date.now() + 3000; await sleep(3000);
+    return { recs: [rec], actAt, endAt, rects: {}, record: { line }, close: [page] };
+  },
   async "page-translate"() {
     const { page, id } = await openTab(`${SITE}/demo/caption-translate.html`);
     state.news = { page, id };
@@ -198,7 +262,9 @@ const BEATS = {
     const chip = (await frame.getByTestId("cap-chip").textContent().catch(() => "")) ?? "";
     expect("page", /Translated/.test(status), `status says translated (was "${status}")`);
     expect("page", /device/i.test(chip), `chip says on this device (was "${chip}")`);
-    const endAt = Date.now() + LINGER; await sleep(LINGER);
+    // Hold on the English page for most of the beat: the translation is the point, not the wait.
+    const linger = Math.max(LINGER, holdOf(film.beats.find((x) => x.id === "page")) - 3500);
+    const endAt = Date.now() + linger; await sleep(linger);
     if (process.env.FILM_DEBUG) { await page.screenshot({ path: join(RAW, "debug-page.png") }); log("frames", rec.frames.length, "last", Math.round(Date.now() - rec.frames.at(-1).t), "ms ago"); }
     const rects = { "[data-testid=cap-chip]": await rectOf(frame.getByTestId("cap-chip")) };
     return { recs: [rec], actAt, endAt, rects, record: { status, chip } };

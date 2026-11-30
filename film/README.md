@@ -1,6 +1,6 @@
 # The demo film
 
-The #BuildHybridAI submission film. It runs about 2:06, under the 3:00 limit.
+The #BuildHybridAI submission film. It runs 2:45, under the 3:00 limit.
 
 It is made with the registry's live-system demo film method and kit (`ai-registry/skills/demo-film`):
 - The voice is measured before anything is recorded.
