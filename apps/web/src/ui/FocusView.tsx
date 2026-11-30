@@ -62,6 +62,9 @@ interface Props {
   asWritten?: boolean;
   /** Present when the page has a form: Read offers the step-by-step guide at its top instead of a list of fields. */
   onFill?: () => void;
+  /** Present for short pasted text with no form (a letter, a notice): Read offers "What do I have to do?", which opens
+   *  Layout (its deadline, steps and key facts). Shown only where the AI can make that layout. */
+  onWhatToDo?: () => void;
 }
 
 const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: string }[] = [
@@ -70,7 +73,7 @@ const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: str
   { value: "original", label: "As written", hint: "The page text with no changes" },
 ];
 
-export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false, onFill }: Props) {
+export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false, onFill, onWhatToDo }: Props) {
   const [simple, setSimple] = useState<Simplified>({});
   const [meta, setMeta] = useState<AiMeta | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,6 +176,11 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
           <p className="ws-cta" data-testid="read-form-cta">
             <span>This page has a form.</span>
             <button type="button" className="btn btn-sm btn-primary" onClick={onFill}>Fill it in step by step</button>
+          </p>
+        )}
+        {onWhatToDo && !asWritten && canAi && (
+          <p className="ws-ask">
+            <button type="button" className="btn btn-sm" onClick={onWhatToDo} data-testid="read-what-to-do">What do I have to do?</button>
           </p>
         )}
         {error !== null && <AiProblem error={error} after="Showing the page as written." onRetry={() => setAttempt((n) => n + 1)} />}

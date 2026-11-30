@@ -473,6 +473,8 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--ra
   background: var(--note-bg); font-weight: 600;
 }
 .ws-cta span { flex: 1 1 12rem; }
+/* Read on short pasted text: one quiet way to the Layout view ("What do I have to do?"). */
+.ws-ask { margin: 0 0 var(--space-4); }
 
 /* Read */
 .workspace .reading h2, .workspace .reading h3, .workspace .reading h4, .workspace .reading h5, .workspace .reading h6 { font-size: var(--text-xl); margin: var(--space-6) 0 var(--space-2); }

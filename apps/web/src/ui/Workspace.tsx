@@ -29,6 +29,8 @@ export const RAIL_WIDTH = 56;
 /** At most this wide (px), the workbench is compact: a top bar, a strip of views, the sidebar in a drawer. The same
  *  number as the container query in styles.css (56.2rem). */
 export const COMPACT_MAX_WIDTH = 899;
+/** Pasted text this short (blocks) with no form reads as a letter or a notice: Read offers "What do I have to do?". */
+export const ASK_MAX_BLOCKS = 12;
 
 const LANGS: [string, string][] = [
   ["en", "English"], ["cs", "Czech"], ["de", "German"], ["es", "Spanish"], ["fr", "French"], ["pl", "Polish"],
@@ -70,6 +72,9 @@ interface Props {
   /** The guide library (guides/README.md): the web app fetches it from its own origin, the extension bundles it. The
    *  form guide matches it on this device and uses a matching guide before anything else. */
   guides?: GuideLibrary;
+  /** The page is text the person pasted (web): when it is short and has no form, Read offers "What do I have to do?",
+   *  which opens Layout. */
+  pasted?: boolean;
 }
 
 /** True when a key press belongs to a field the person is typing in. */
@@ -97,7 +102,7 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-export function Workspace({ host, handrail, initialTab = "focus", onTab, refreshKey = 0, changeKey: pageChangeKey = 0, guideStore, onConnectHelper, brand, pages, footer, homeHref, guides }: Props) {
+export function Workspace({ host, handrail, initialTab = "focus", onTab, refreshKey = 0, changeKey: pageChangeKey = 0, guideStore, onConnectHelper, brand, pages, footer, homeHref, guides, pasted = false }: Props) {
   const [tab, setTabState] = useState<Tab>(initialTab);
   const [page, setPage] = useState<PageModel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -307,7 +312,8 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const focus = page ? (
     <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo}
       onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined}
-      onFill={page.formCount && steps !== 0 ? () => pick("wayfill") : undefined} />
+      onFill={page.formCount && steps !== 0 ? () => pick("wayfill") : undefined}
+      onWhatToDo={pasted && !page.formCount && page.blocks.length > 0 && page.blocks.length <= ASK_MAX_BLOCKS && settings.recastEnabled ? () => pick("recast") : undefined} />
   ) : null;
   /** The page as written (no AI run of its own), under the new layout's one notice when its AI call failed. */
   const asWritten = page ? (

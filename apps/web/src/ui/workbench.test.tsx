@@ -465,6 +465,59 @@ describe("loading never looks frozen", () => {
     expect(el.querySelector(".recast [data-testid='skeleton']")).not.toBeNull();
     expect(el.querySelector(".recast [role='status']")?.textContent).toBe("Building a clearer layout...");
   });
+
+  it("the status line names where the work runs once the run says it, and only then", async () => {
+    type Opts = { onPlace?: (p: string) => void };
+    const places: Record<string, (p: string) => void> = {};
+    runMock.mockImplementation((task: string, _p: unknown, _s: unknown, _c: unknown, opts: Opts = {}) => {
+      if (opts.onPlace) places[task] = opts.onPlace;
+      return new Promise(() => undefined);
+    });
+    await mount(new FakeHost(), "wayfill");
+    const status = () => q("work-status")?.textContent;
+    expect(status()).toBe("Reading the form and making the steps...");
+    await act(async () => places.buildWizard!("device"));
+    expect(status()).toBe("Reading the form and making the steps - on this device...");
+    await key(document.body, "3");
+    expect(el.querySelector(".recast [data-testid='work-status']")?.textContent).toBe("Building a clearer layout...");
+    await act(async () => places.recast!("cloud"));
+    expect(el.querySelector(".recast [data-testid='work-status']")?.textContent).toBe("Building a clearer layout - in the cloud...");
+    await key(document.body, "1");
+    expect(el.querySelector(".ws-read [data-testid='work-status']")?.textContent).toBe("Making this easier to read...");
+    await act(async () => places.simplifyBlocks!("agent"));
+    expect(el.querySelector(".ws-read [data-testid='work-status']")?.textContent).toBe("Making this easier to read - by your agent...");
+  });
+});
+
+// U-46: short pasted text (a letter, a notice) offers one quiet way to its deadline and steps: the Layout view.
+describe("pasted text: What do I have to do?", () => {
+  const LETTER: PageModel = { url: "https://pasted.local/", title: "Pay the fee by Monday", lang: "en", kind: "article", formCount: 0, blocks: PAGE.blocks };
+  class PastedHost extends FakeHost { override async getPage() { return LETTER; } }
+  const ask = () => q("read-what-to-do");
+
+  it("opens Layout for short pasted text with no form", async () => {
+    await act(async () => { root!.render(<Workspace host={new PastedHost()} pasted />); });
+    await settle();
+    expect(ask()?.textContent).toBe("What do I have to do?");
+    await act(async () => { ask()!.click(); });
+    await settle();
+    expect(selected()).toBe("tab-recast");
+    expect(el.querySelector(".recast")).not.toBeNull();
+  });
+
+  it("is not offered for a page that was not pasted, a page with a form, or long text", async () => {
+    await act(async () => { root!.render(<Workspace host={new PastedHost()} />); });
+    await settle();
+    expect(ask()).toBeNull();
+    await act(async () => { root!.render(<Workspace host={new FakeHost()} pasted />); }); // PAGE has a form
+    await settle();
+    expect(ask()).toBeNull();
+    const long: PageModel = { ...LETTER, blocks: Array.from({ length: 13 }, (_, i) => ({ id: `b${i}`, kind: "paragraph" as const, text: `Line ${i}.` })) };
+    class LongHost extends FakeHost { override async getPage() { return long; } }
+    await act(async () => { root!.render(<Workspace host={new LongHost()} pasted />); });
+    await settle();
+    expect(ask()).toBeNull();
+  });
 });
 
 // ---- the extension's host: no pane of its own, the tab itself is beside the panel ---------------------------------
