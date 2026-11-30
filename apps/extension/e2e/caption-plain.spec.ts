@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Frame, Page, Worker } from "playwright/test";
-import { BAR, baseline, captionFrame, measure, settled, startCaption } from "./caption";
+import { BAR, baseline, captionFrame, measure, openMoreAt, settled, showPart, startCaption } from "./caption";
 import { expect, test } from "./harness";
 
 /** Evidence for the spark round (screenshots as JPG), outside the repo. */
@@ -54,15 +54,18 @@ test("plain: Plain rewrites the long blocks in place; a rewrite that loses a num
   const frame = await captionFrame(page);
   const status = frame.getByTestId("cap-status");
   await expect(status).toContainText("Not translated", { timeout: 15_000 });
+  // U-50: Plain is a switch in More, This page ("Plain words"), not a button of the first line.
+  await expect(frame.getByTestId("cap-row").getByTestId("cap-plain")).toHaveCount(0);
+  await openMoreAt(frame, "cap-plain");
   const plain = frame.getByTestId("cap-plain");
-  await expect(plain).toHaveText("Plain");
+  await expect(plain).not.toBeChecked();
   await expect(page.locator("[data-distill-plain]")).toHaveCount(0); // never by itself
   // The claims and the gist may have run by themselves (cards 1 and 10); nothing says plain words ran yet.
   await expect(frame.getByTestId("cap-chip")).not.toHaveAttribute("title", /plain words/i);
 
   await plain.click();
   await expect(status).toHaveText(new RegExp(`^${NUMBER_LOST} · `), { timeout: 15_000 });
-  await expect(plain).toHaveText("As written");
+  await expect(plain).toBeChecked();
   await expect(page.locator("#sazba")).toHaveText(/^\[PLAIN\] Na základě obecně závazné vyhlášky č\. 2\/2026/);
   await expect(page.locator("#sazba b")).toHaveText(/\S/); // the bold keeps words of its own
   await expect(page.locator("#splatnost")).toHaveText(/^\[PLAIN\] Poplatek je splatný/);
@@ -85,7 +88,10 @@ test("plain: Plain rewrites the long blocks in place; a rewrite that loses a num
   await expect(chip).toHaveAttribute("title", /^The plain words ran on this device\./);
   await expect(chip).toHaveAttribute("data-plain-blocks", "6/7");
   await expect(chip).toHaveAttribute("data-plain-lost", "1");
-  await expect(frame.getByTestId("cap-row").locator(":scope > button")).toHaveCount(3); // As written, More, Original
+  await frame.locator("body").press("Escape");
+  await expect(frame.getByTestId("cap-more")).toHaveCount(0);
+  await expect(frame.getByTestId("cap-row").locator(":scope > button")).toHaveCount(2); // More, Original
+  await settled(page);
 
   const m = await measure(page, base);
   expect(m.strip.share).toBeLessThanOrEqual(BAR.shareDesktop);
@@ -94,9 +100,10 @@ test("plain: Plain rewrites the long blocks in place; a rewrite that loses a num
   expect(await rowFits(frame)).toBe(true);
   await evidence(page, "r2-04-demo");
 
-  // As written: every word as the page wrote it; Plain again shows the same rewrites at once.
+  // As written (the switch off): every word as the page wrote it; on again shows the same rewrites at once.
+  await openMoreAt(frame, "cap-plain");
   await plain.click();
-  await expect(plain).toHaveText("Plain");
+  await expect(plain).not.toBeChecked();
   expect(await article(page)).toBe(before);
   await expect(status).not.toContainText("Plain words");
   await plain.click();
@@ -109,7 +116,8 @@ test("plain: Plain rewrites the long blocks in place; a rewrite that loses a num
   expect(await article(page)).toBe(before);
   await frame.getByTestId("cap-back").click();
   await expect(page.locator("#sazba")).toHaveText(/^\[PLAIN\] /);
-  await expect(plain).toHaveText("As written");
+  await openMoreAt(frame, "cap-plain");
+  await expect(plain).toBeChecked();
 
   // Close: nothing left behind, to the byte.
   expect(await startCaption(distill.worker, tab.id)).toBe(false);
@@ -130,11 +138,12 @@ test("plain: after Translate, Plain rewrites the translation; Keep Czech shows t
   const frame = await captionFrame(page);
   const status = frame.getByTestId("cap-status");
   await expect(status).toContainText("Translated from Czech", { timeout: 15_000 });
-  // r5-08: on a phone the row keeps More and Original; Plain and Keep Czech are in the sheet.
+  // r5-08, U-50: on a phone the row keeps More and Original; Keep Czech (the contextual action) waits in the sheet,
+  // Plain is a switch in This page.
   await expect(frame.getByTestId("cap-row").getByTestId("cap-plain")).toHaveCount(0);
-  await frame.getByTestId("cap-more-btn").click();
-  const plain = frame.getByTestId("cap-sheet-acts").getByTestId("cap-plain");
-  await expect(plain).toHaveText("Plain");
+  await openMoreAt(frame, "cap-plain");
+  const plain = frame.getByTestId("cap-plain");
+  await expect(plain).not.toBeChecked();
   await expect(page.locator("#sazba")).toHaveText(/^\[EN\] Na základě/);
 
   await plain.click();
@@ -163,7 +172,8 @@ test("plain: after Translate, Plain rewrites the translation; Keep Czech shows t
   await frame.getByTestId("cap-keep-source").click();
   await expect(frame.getByTestId("cap-keep-source")).toHaveText("Show English");
   expect(await article(page)).toBe(before);
-  await expect(plain).toHaveText("Plain");
+  await showPart(frame, "cap-plain");
+  await expect(plain).not.toBeChecked();
   await expect(status).not.toContainText("Plain words");
   // Show English: the translation (Plain stays off until asked); Plain again: the same rewrites, no new call.
   await frame.getByTestId("cap-keep-source").click();

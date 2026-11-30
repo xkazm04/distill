@@ -61,11 +61,21 @@ test("ask: an answer from the page, on this device, with Show me on its sentence
   const box = frame.getByTestId("cap-ask");
   await expect(box).toHaveAttribute("data-phase", "idle");
   await expect(frame.getByTestId("cap-ask-go")).toBeDisabled();
-  await expect(box).toContainText("Your question is never sent to the cloud");
+  // U-53: the promise is the box's title (and its placeholder says "answered on this device"), not a standing note.
+  await expect(frame.getByTestId("cap-ask-input")).toHaveAttribute("title", /Your question is never sent to the cloud/);
+  await expect(frame.getByTestId("cap-ask-input")).toHaveAttribute("placeholder", /answered on this device/);
+  // U-54: Ask is the first thing in This page; its button turns primary once the box holds a question.
+  expect(await frame.locator("#cap-part-page > *").first().getAttribute("data-testid")).toBe("cap-ask");
+  await frame.getByTestId("cap-ask-input").fill("x");
+  await expect(frame.getByTestId("cap-ask-go")).toHaveClass(/primary/);
+  await frame.getByTestId("cap-ask-input").fill("");
 
   await ask(frame, "When does the library open on Saturdays?");
   const answer = frame.getByTestId("cap-ask-answer");
   await expect(answer).toBeVisible({ timeout: 10_000 });
+  // U-54: the answer in a card of its own, brought into view inside More.
+  await expect(answer).toHaveClass(/ask-card/);
+  await expect(answer).toBeInViewport();
   await expect(frame.getByTestId("cap-ask-text")).toHaveText(`[ASK] ${SATURDAY}`);
   const where = frame.getByTestId("cap-ask-where");
   await expect(where).toHaveText("On this device");
@@ -119,15 +129,15 @@ test("ask: a model that answers with nothing is refused as 'This page does not s
   await expect(frame.getByTestId("cap-ask-refused")).toContainText("This page does not say.", { timeout: 10_000 });
 });
 
-test("ask: with no model on this device the box says why and offers nothing to send", async ({ distill }) => {
-  // No stand-in model: the e2e build has no AI at all.
+test("ask: with no model on this device there is no box, and More's footer says why, once", async ({ distill }) => {
+  // No stand-in model: the e2e build has no AI at all. U-52: the section is not shown; the footer says it, once.
   const tab = await distill.openTab("caption-ask");
   await startCaption(distill.worker, tab.id);
   const frame = await captionFrame(tab.page);
-  await openMore(frame, "cap-ask");
-  const box = frame.getByTestId("cap-ask");
-  await expect(box).toHaveAttribute("data-phase", "unavailable");
-  await expect(frame.getByTestId("cap-ask-unavailable")).toContainText("never sent");
+  await openMore(frame, "cap-ask-unavailable");
+  await expect(frame.getByTestId("cap-more-foot").getByTestId("cap-ask-unavailable")).toContainText("never sent");
+  await expect(frame.getByTestId("cap-ask-unavailable")).toHaveCount(1);
+  await expect(frame.getByTestId("cap-ask")).toHaveCount(0);
   await expect(frame.getByTestId("cap-ask-input")).toHaveCount(0);
   await expect(frame.getByTestId("cap-ask-go")).toHaveCount(0);
 });
@@ -137,7 +147,8 @@ test("ask: a site that blocks the model in frames gets no question box, and noth
   const tab = await distill.openTab("caption-translate-blocked");
   await startCaption(distill.worker, tab.id);
   const frame = await captionFrame(tab.page);
-  await openMore(frame, "cap-ask");
+  await openMore(frame, "cap-ask-unavailable");
+  await expect(frame.getByTestId("cap-ask")).toHaveCount(0);
   await expect(frame.getByTestId("cap-ask-unavailable")).toHaveAttribute("data-why", "blocked");
   await expect(frame.getByTestId("cap-ask-unavailable")).toContainText("never sent to the cloud");
   await expect(frame.getByTestId("cap-ask-input")).toHaveCount(0);

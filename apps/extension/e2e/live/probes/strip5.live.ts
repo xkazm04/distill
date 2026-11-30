@@ -148,7 +148,7 @@ for (const site of SITES) {
           m.halfHeight = await page.evaluate(() => Math.round(document.querySelector("distill-caption")?.getBoundingClientRect().height ?? 0));
           m.halfSmall = await small(frame);
           await jpg(page, `r5-08-${short(site.id)}-half`, true);
-          await frame.getByTestId("cap-sheet-size").click();
+          await frame.getByTestId("cap-sheet-grip").click(); // U-61: the grip toggles the size
           await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "full");
           await settled(page).catch(() => undefined);
           m.fullHeight = await page.evaluate(() => Math.round(document.querySelector("distill-caption")?.getBoundingClientRect().height ?? 0));

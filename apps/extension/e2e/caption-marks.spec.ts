@@ -64,12 +64,9 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   expect(texts).toHaveLength(7);
   expect(texts).toContain("Kdo žádá o osvobození od poplatku, musí žádost podat do 28. 2. 2027.");
 
-  // The key in More, in the Things to do section.
+  // U-53 (owner D4): no legend in More: the marks show only while their list is open, so they need no key.
   await openMore(frame, "cap-actions");
-  const key = frame.getByTestId("cap-actions").getByTestId("cap-marks-key");
-  await expect(key).toBeVisible();
-  await expect(key).toContainText("On the page:");
-  expect(await key.locator("[data-mark]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mark")))).toEqual(["action", "active"]);
+  await expect(frame.getByTestId("cap-marks-key")).toHaveCount(0);
 
   // Active: Show me paints over the wash, in the system's find-in-page colours.
   await page.evaluate(() => scrollTo(0, 0));
@@ -82,9 +79,13 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   await page.waitForTimeout(400);
   await shot(page, "r5-07-demo-actions");
 
-  // A place (a contact block): the ring, MarkText inside Mark, never Distill's own blue.
-  const contact = frame.getByTestId("cap-contact-item").first();
-  await contact.getByRole("button", { name: "Show on page" }).click();
+  // A place (a contact block): the ring, MarkText inside Mark, never Distill's own blue. U-56: a contact the things to
+  // do already list is not listed again, so the ring is drawn by the contact the page answers for directly.
+  const placeId = (await distill.worker.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: "distill:caption:contact" }, { frameId: 0 }), tab.id) as { data: { id: string; hidden: boolean }[] })
+    .data.find((c) => !c.hidden)?.id ?? "";
+  expect(placeId).not.toBe("");
+  const ringAt = () => distill.worker.evaluate(async ([id, cid]) => chrome.tabs.sendMessage(id as number, { type: "distill:caption:showContact", id: cid }, { frameId: 0 }), [tab.id, placeId] as const);
+  await ringAt();
   await expect(page.locator("[data-distill-place]")).toHaveCount(1);
   const ring = await page.locator("[data-distill-place]").evaluate((el) => {
     const cs = getComputedStyle(el);
@@ -132,9 +133,7 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   await expect.poll(async () => (await marksNow(page)).ranges["distill-action"]).toBe(7);
 
   // Close: nothing is left, and the article is as it was (a ring still up included).
-  if (!(await frame.getByTestId("cap-more").isVisible())) await openMore(frame);
-  await showPart(frame, "cap-contact");
-  await contact.getByRole("button", { name: "Show on page" }).click();
+  await ringAt();
   await expect(page.locator("[data-distill-place]")).toHaveCount(1);
   expect(await startCaption(distill.worker, tab.id)).toBe(false);
   await expect.poll(() => traces(page)).toEqual({ names: [], left: 0 });
@@ -188,12 +187,9 @@ test("marks: claims are underlined quietly with one line style per verdict, the 
     expect(css).toContain(`::highlight(${name}) { text-decoration: underline ${line};`);
   }
 
+  // U-53 (owner D4): no legend; each verdict pill names itself.
   await openMore(frame, "cap-claims");
-  const key = frame.getByTestId("cap-claims").getByTestId("cap-marks-key");
-  await expect(key).toBeVisible();
-  expect(await key.locator("[data-mark]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mark")))).toEqual(["claim", "supported", "disputed", "mixed", "notFound", "active"]);
-  // A screen reader hears how each sample looks.
-  await expect(key).toContainText("wavy underline: disputed");
+  await expect(frame.getByTestId("cap-marks-key")).toHaveCount(0);
 
   await showPart(frame, "cap-claim-show"); // r5-02: its part of More
   await frame.getByTestId("cap-claim-show").nth(1).click();

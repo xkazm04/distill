@@ -10,16 +10,18 @@ test("caption: the icon cleans the article in place, says what it did, and every
 
   expect(await startCaption(distill.worker, tab.id)).toBe(true);
   const frame = await captionFrame(tab.page);
-  // First sight: one line saying what Distill did, where it ran, More and Original. No next step is suggested: tours
-  // start only when the person asks for one.
+  // First sight: one line saying what Distill did, where it ran, More and Original. An article that is not a form gets
+  // no contextual action; tours start only when the person asks for one.
   expect(await firstSight(frame)).toMatch(/^Removed 6 distractions(?: · 1 thing to do)?$/);
   // r3-09: the article asks riders to send comments until 15 January: one thing to do.
   await expect(frame.getByTestId("cap-status")).toHaveText("Removed 6 distractions · 1 thing to do");
   await expect(frame.getByTestId("cap-chip")).toHaveText("No AI used");
   await expect(frame.getByTestId("cap-row").locator(":scope > button")).toHaveCount(2); // More, Original
-  // r5-03: what the eye reads: a sentence and the facts as chips (each opens its part of More).
+  // r5-03, U-50: what the eye reads: a sentence and ONE fact chip, the most useful (to do before removed); the rest in +n more.
   await expect(frame.getByTestId("cap-sentence")).toHaveText("Page cleaned");
-  await expect(frame.getByTestId("cap-fact")).toHaveText(["6 removed", "1 to do"]);
+  await expect(frame.getByTestId("cap-fact")).toHaveText(["1 to do"]);
+  await expect(frame.getByTestId("cap-fact-more")).toHaveText("+1 more");
+  await expect(frame.getByTestId("cap-fact-more")).toHaveAttribute("title", "6 removed");
   expect(await stripFont(frame)).toContain("Atkinson Hyperlegible Next");
 
   // The cookie banner, menu, ads and footer are gone; the article is all there.
@@ -66,16 +68,36 @@ test("caption: the icon cleans the article in place, says what it did, and every
   await expect(tab.page.locator("nav")).toBeVisible();
 });
 
-test("caption: a Czech form keeps its form, and the strip offers only the form's next empty field", async ({ distill }) => {
+test("caption: a Czech form keeps its form, and the strip offers one next step: Guide me in English, which opens the side panel on Fill a form", async ({ distill }) => {
+  // Owner D1 (2026-11-30) replaces the 2026-11-21 rule that the strip suggests no next step: on a form in another
+  // language than the reader's, the one contextual action is "Guide me in English". It is offered; nothing starts.
+  const tab = await distill.openTab("form");
+  await tab.page.setViewportSize({ width: 1280, height: 900 });
+  await startCaption(distill.worker, tab.id);
+  const frame = await captionFrame(tab.page);
+  expect(await firstSight(frame)).toBe("Nothing to remove · Page in Czech");
+  const guide = frame.getByTestId("cap-row").getByTestId("cap-guide");
+  await expect(guide).toHaveText("Guide me in English");
+  await expect(guide).toHaveClass(/primary/);
+  await expect(frame.getByTestId("cap-row").locator(":scope > button")).toHaveCount(3); // Guide me in English, More, Original
+  await expect(frame.getByTestId("cap-row").getByTestId("cap-form-next")).toHaveCount(0); // the form's count is in More, To do
+  // Nothing started by itself: no request for the panel until the person presses it.
+  const ask = () => distill.worker.evaluate(async () => (await chrome.storage.session.get("distill:panel:view"))["distill:panel:view"] as { view?: string; tabId?: number } | undefined);
+  expect(await ask()).toBeUndefined();
+  await guide.click();
+  // The panel is asked for Fill a form on this tab (the request carries nothing else); Chrome opens the panel itself.
+  await expect.poll(async () => (await ask())?.view).toBe("wayfill");
+  expect((await ask())?.tabId).toBe(tab.id);
+});
+
+test("caption: on a phone the Czech form's strip is one row, and Guide me in English waits first in the sheet", async ({ distill }) => {
   const tab = await distill.openTab("form");
   await tab.page.setViewportSize({ width: 390, height: 844 });
   const base = await baseline(tab.page);
   await startCaption(distill.worker, tab.id);
   const frame = await captionFrame(tab.page);
   expect(await firstSight(frame)).toBe("Nothing to remove · Page in Czech");
-  // Ready to send? (#9, round 1): the form's progress and its next empty field are the one thing added. No tour or
-  // other next step is suggested (owner decision 3).
-  // r5-08: on a phone the row keeps More and Original, and the form's next field waits first in the sheet.
+  // U-60, r5-08: on a phone the row keeps More and Original; the contextual action waits first in the sheet.
   await expect(frame.getByTestId("cap-row").locator(":scope > button")).toHaveCount(2); // More, Original
   await expect(tab.page.locator("#jmeno")).toBeVisible();
   const m = await measure(tab.page, base);
@@ -83,5 +105,5 @@ test("caption: a Czech form keeps its form, and the strip offers only the form's
   expect(m.strip.onTop).toBe(true);
   expect(m.overflow).toBe(false);
   await frame.getByTestId("cap-more-btn").click();
-  await expect(frame.getByTestId("cap-sheet-acts").getByTestId("cap-form-next")).toBeVisible();
+  await expect(frame.getByTestId("cap-sheet-acts").getByTestId("cap-guide")).toBeVisible();
 });

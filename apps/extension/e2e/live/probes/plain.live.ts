@@ -105,6 +105,9 @@ for (const site of SITES) {
       const frame = await captionFrame(page);
       m.firstSight = await firstSight(frame);
       const chip = frame.getByTestId("cap-chip");
+      // U-50: Plain is a switch in More, This page.
+      await frame.getByTestId("cap-more-btn").click();
+      await frame.getByTestId("cap-tab-page").click({ timeout: 15_000 });
       const plain = frame.getByTestId("cap-plain");
       await plain.waitFor({ timeout: 15_000 });
       await expect(page.locator("[data-distill-plain]")).toHaveCount(0); // never by itself

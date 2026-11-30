@@ -60,7 +60,9 @@ test("loose ends: hidden contacts count and Show me opens the original; empty bo
   expect(texts.slice(0, 2).sort()).toEqual(["Address: Rovná 235, 468 01 Jablonec nad Nisou - Kokonín", "Call 602 106 673"]);
   expect(texts.slice(2)).toEqual(["Call 377 912 345", "Write to podatelna@horni-lhota.example"]);
   expect(await rows.evaluateAll((els) => els.map((e) => e.hasAttribute("data-hidden")))).toEqual([false, false, true, true]);
-  await expect(rows.nth(2).getByTestId("cap-action-hidden")).toHaveText("In a part Distill hid. Show me opens the original there.");
+  // U-53: a short label; why Show me opens the original is its title.
+  await expect(rows.nth(2).getByTestId("cap-action-hidden")).toHaveText("In a part Distill hid");
+  await expect(rows.nth(2).getByTestId("cap-action-hidden")).toHaveAttribute("title", "In a part Distill hid. Show me opens the original there.");
   await expect(rows.nth(0).getByTestId("cap-action-hidden")).toHaveCount(0);
   expect(JSON.stringify(texts)).not.toContain("Jana");
 

@@ -98,7 +98,7 @@ for (const scheme of ["light", "dark"] as const) {
     await frame.getByTestId("cap-more-btn").click();
     await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "half");
     note("sheet half", await check(page, frame, `${scheme} phone sheet half`));
-    await frame.getByTestId("cap-sheet-size").click();
+    await frame.getByTestId("cap-sheet-grip").click(); // U-61: the grip toggles the size (no text button)
     await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "full");
     note("sheet full", await check(page, frame, `${scheme} phone sheet full`));
     expect(bad, bad.join("\n\n")).toEqual([]);

@@ -123,7 +123,8 @@ test("caption tables: the header stays in view, a wide table scrolls inside itse
   await box.click();
   await expect(box).toBeChecked();
   await expect.poll(async () => (await tables(page)).hours.rowDisplay).toBe("block");
-  await frame.getByTestId("cap-more-btn").click();
+  // U-61: on a phone the open sheet hides the strip's row; its own close icon shuts it.
+  await frame.getByTestId("cap-sheet-close").click();
 
   // Original: the tables exactly as the site made them.
   await frame.getByTestId("cap-original").click();

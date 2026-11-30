@@ -83,7 +83,12 @@ test("check: asked once, then the top three are checked by themselves with sourc
   await expect(frame.getByTestId("cap-chip")).toHaveAttribute("title", /3 claims checked on the web in the cloud/);
 
   // A verdict: the word (with its shape), where it ran from the run's answer, the reason, the service's sources.
+  // U-63 (owner D6): under its claim; the reason and the other sources behind Details.
   const first = check(frame, 0);
+  await expect(first).toHaveClass(/ck-under/);
+  await expect(first.getByTestId("cap-check-reason")).toBeHidden();
+  await first.getByTestId("cap-check-details").locator("summary").click();
+  await expect(first.getByTestId("cap-check-reason")).toBeVisible();
   await expect(first.getByTestId("cap-check-verdict")).toHaveText(/Supported/);
   await expect(first.getByTestId("cap-check-where")).toHaveText("In the cloud");
   await expect(first.getByTestId("cap-check-where")).toHaveAttribute("data-src", "in_cloud");
@@ -137,10 +142,12 @@ test("check: Not now sends nothing; after yes with the switch off nothing starts
   expect(await sentPrompts(distill.worker)).toEqual([]);
   expect(await stored(distill.worker)).toMatchObject({ consent: "no" });
 
-  // A Check asks again, in its own row; yes checks that claim, then the top three by themselves.
+  // A Check asks again, once, above the list (U-63: never inside a row); yes checks that claim, then the top three.
   await check(one.frame, 4).getByTestId("cap-check-btn").click();
-  await expect(check(one.frame, 4).getByTestId("cap-check-consent")).toContainText(QUESTION);
-  await check(one.frame, 4).getByTestId("cap-check-agree").click();
+  await expect(check(one.frame, 4).getByTestId("cap-check-consent")).toHaveCount(0);
+  await expect(check(one.frame, 4)).toHaveAttribute("data-state", "asking");
+  await expect(one.frame.getByTestId("cap-checks").getByTestId("cap-check-consent")).toContainText(QUESTION);
+  await one.frame.getByTestId("cap-checks").getByTestId("cap-check-agree").click();
   for (const i of [4, 0, 1, 2]) await expect(check(one.frame, i)).toHaveAttribute("data-state", "done", { timeout: 10_000 });
 
   // The switch in More stops the automatic part, and it is stored on the device.

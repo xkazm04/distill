@@ -63,7 +63,7 @@ async function showOne(frame: Frame): Promise<string> {
   if (await action.count()) { await action.first().click(); return "action"; }
   const claim = frame.getByTestId("cap-claim-show");
   if (await claim.count()) { await claim.first().click(); return "claim"; }
-  const place = frame.getByRole("button", { name: "Show on page" });
+  const place = frame.getByRole("button", { name: /^Show me/ });
   if (await place.count()) { await place.first().click(); return "place"; }
   return "none";
 }

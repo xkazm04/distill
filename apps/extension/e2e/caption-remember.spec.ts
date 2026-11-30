@@ -53,7 +53,9 @@ async function switchOn(frame: Frame, site: string) {
   await expect(sw).not.toBeChecked();
   await sw.click();
   await expect(sw).toBeChecked();
-  await expect(frame.getByTestId("cap-remember-note")).toHaveText(`Distill opens by itself on ${site}. Kept on this device only.`);
+  // U-55: the row's quiet state says it; "Kept on this device" is the list's one footnote and the switch's title.
+  await expect(frame.getByTestId("cap-remember-note")).toHaveText(`opens by itself on ${site}`);
+  await expect(frame.locator("label.switch", { has: sw })).toHaveAttribute("title", `Distill opens by itself on ${site}. Kept on this device only.`);
 }
 
 /** Reloads and waits for the strip to come by itself; returns the frame and ms from the page's load event to first sight. */
