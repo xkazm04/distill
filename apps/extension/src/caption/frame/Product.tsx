@@ -1,7 +1,8 @@
 // Round 4, card r4-07: a product page's facts in one card, at the top of More. The page side reads the shop's
-// structured data first, then its labels and tables (engine readProduct; no AI, nothing fetched). Each fact read from a
-// place on the page has Show me; a fact from the data says so. Prices stay in the page's words: round 3's prices in
-// your terms add the reader's currency on the page itself.
+// structured data first, then its labels and tables (engine readProduct; no AI, nothing fetched). U-66: the facts the
+// page shows are named in one line with "Show me the price", not repeated; a row is left for a fact from the data (it
+// says so) or in a part Clean hid; the specifications are behind a disclosure, each with Show me. Prices stay in the
+// page's words: round 3's prices in your terms add the reader's currency on the page itself.
 import { useEffect, useState } from "react";
 import type { ProductFact, ProductFactKind } from "@distill/engine";
 import type { CleanReport, ContentReplies } from "../../messages";
@@ -57,10 +58,11 @@ export function ProductSection(_props: { report: CleanReport; setReport: (r: Cle
     const r = await send<"distill:caption:showProduct">({ type: "distill:caption:showProduct", id: f.id }).catch(() => ({ found: false }));
     setGone(r.found ? null : f.id);
   };
-  // U-66: a fact the person can read on the page right above is not repeated here; one line names them, with Show me.
-  const inView = new Set(facts.onScreen ?? []);
-  const main = facts.facts.filter((f) => f.kind !== "spec" && !(f.from === "page" && inView.has(f.id)));
-  const seen = facts.facts.filter((f) => f.kind !== "spec" && f.from === "page" && inView.has(f.id));
+  // U-66 (EF-29): a fact the person can read on the page is not repeated here; one line names them, with "Show me the
+  // price". Rows are left for what the page does not show: facts from the shop's data, or in a part Clean hid.
+  const onPage = new Set(facts.onPage ?? []);
+  const main = facts.facts.filter((f) => f.kind !== "spec" && !(f.from === "page" && onPage.has(f.id)));
+  const seen = facts.facts.filter((f) => f.kind !== "spec" && f.from === "page" && onPage.has(f.id));
   const specs = facts.facts.filter((f) => f.kind === "spec");
   const lead = seen.find((f) => f.kind === "price") ?? seen[0];
   const row = (f: ProductFact) => (

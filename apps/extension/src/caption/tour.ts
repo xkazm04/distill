@@ -12,7 +12,7 @@ import type { TourStep } from "../messages";
 import { actionTarget } from "./actions";
 import { textTarget } from "./claims";
 import { contactPlace } from "./contact";
-import { ACTIVE_PRIORITY, activeCss, ringCss } from "./marks";
+import { ACTIVE_PRIORITY, activeCss, bringAboveStrip, ringCss } from "./marks";
 import { showProduct } from "./product";
 import { TEXT_SPLIT_EVENT } from "./textSplit";
 
@@ -121,14 +121,8 @@ function unpaint(doc: Document): void {
   doc.querySelectorAll(`[${TOUR_ATTR}]`).forEach((el) => el.removeAttribute(TOUR_ATTR));
 }
 
-/** Into the upper third of the window when it is not in the top half (the strip covers the bottom, up to 45% with More
- *  open). */
-function bringIntoView(doc: Document, r: DOMRect): void {
-  const win = doc.defaultView;
-  if (!win || (r.top >= 8 && r.bottom <= win.innerHeight * 0.5)) return;
-  const instant = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  win.scrollTo({ top: Math.max(0, r.top + win.scrollY - win.innerHeight / 3), behavior: instant ? "auto" : "smooth" });
-}
+/** Into the upper third of the window when it is not in sight above the strip (marks.ts bringAboveStrip). */
+const bringIntoView = bringAboveStrip;
 
 const LETTER = /[\p{L}\p{N}]/u;
 /** Widens `range` to whole words inside its end nodes: a quote cut mid-word ("9-18 h" of "9-18 hodin", as the hours

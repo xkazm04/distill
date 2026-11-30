@@ -35,7 +35,7 @@ const PAGES: { page: string; fake: boolean; sections: [string, string][]; wait?:
   { page: "caption-claims", fake: true, wait: "cap-claim", sections: [["cap-gist", "gist"], ["cap-claims", "claims"], ["cap-checks", "checks"], ["cap-ask", "ask"], ["cap-tours", "tours"], ["cap-byline", "byline-claims"]] },
   { page: "caption-actions", fake: false, wait: "cap-action", sections: [["cap-actions", "actions"], ["cap-byline", "byline"], ["cap-tours", "tours-actions"]] },
   { page: "caption-autoservis", fake: false, wait: "cap-contact-item", sections: [["cap-contact", "contact"], ["cap-remember", "remember"], ["cap-consent-section", "consent"], ["cap-terms-section", "terms"], ["cap-dark-section", "dark"], ["cap-tables-section", "tables"]] },
-  { page: "caption-shop", fake: false, wait: "cap-product-fact", sections: [["cap-product", "product"]] },
+  { page: "caption-shop", fake: false, wait: "cap-product-seen", sections: [["cap-product", "product"]] },
   { page: "caption-video", fake: false, wait: "cap-chapter", sections: [["cap-video", "video"]] },
   { page: "caption-hlaseni-zavad", fake: false, wait: "cap-form", sections: [["cap-form", "formcheck"]] },
   { page: "caption-lifecycle", fake: false, wait: "cap-calm", sections: [["cap-calm", "calm"]] },

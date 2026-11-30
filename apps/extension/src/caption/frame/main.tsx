@@ -46,7 +46,7 @@ import { defaultPart, type Part } from "./parts";
 import { MoreFoot, RemovedSection } from "./Removed";
 import { KeepMarksSection } from "./KeepMarks";
 import { FirstLine } from "./FirstLine";
-import { chips as lineChips, sentence as lineSentence } from "./lineParts";
+import { chips as lineChips, sentence as lineSentence, spokenStatus } from "./lineParts";
 
 /** The strip's look: the brand binding, dark or light by `stripDark` (U-27: the system's scheme AND the page's lightness),
  *  and `data-scheme` on the root for the strip-only roles (kit.css: the dark strip's near-neutral ground). */
@@ -79,8 +79,8 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
     if (!el || share !== null) return;
     let last = 0;
     // The height the strip wants is its natural height: U-51, More's body counted at its one height even while the page
-    // side has squeezed it. The page side clamps it (at most 45% of the window); when it does, More's own max height
-    // squeezes the body (the tab row, the footer and the row with More and Original always stay on screen).
+    // side has squeezed it. The page side clamps it (at most 45% of the window, 60% with More open); when it does, More's
+    // own max height squeezes the body (the tab row, the footer and the row with More and Original always stay on screen).
     const measure = () => {
       const more = el.querySelector<HTMLElement>(".more");
       const body = more?.querySelector<HTMLElement>(".more-body");
@@ -88,9 +88,10 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
       const squeezed = body && want ? Math.max(0, want - body.getBoundingClientRect().height) : 0;
       const natural = Math.ceil(el.getBoundingClientRect().height + squeezed);
       if (body) for (const c of Array.from(body.children)) ro.observe(c);
-      if (natural === last) return;
-      last = natural;
-      void send<"distill:caption:size">({ type: "distill:caption:size", height: natural }).then(({ height, win: w }) => {
+      const ask = natural * 2 + (more ? 1 : 0);
+      if (ask === last) return;
+      last = ask;
+      void send<"distill:caption:size">({ type: "distill:caption:size", height: natural, ...(more ? { more: true } : {}) }).then(({ height, win: w }) => {
         win.current = w;
         onWin(w);
         if (!more?.isConnected) return;
@@ -105,7 +106,15 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
     // Only once the fonts are in: a height measured in the fallback font is a jump the page would see.
     let live = true;
     void document.fonts.ready.then(() => { if (live) ro.observe(el); });
-    return () => { live = false; ro.disconnect(); };
+    // The page side clamps the frame again when its window gets shorter: ask once more (one frame later, coalesced), so
+    // the reply's window height sets More's body and its max height for the new window.
+    let again = 0;
+    const onFrameResize = () => {
+      if (again) return;
+      again = requestAnimationFrame(() => { again = 0; if (live) { last = 0; measure(); } });
+    };
+    addEventListener("resize", onFrameResize);
+    return () => { live = false; ro.disconnect(); removeEventListener("resize", onFrameResize); cancelAnimationFrame(again); };
   }, [ref, share, onWin]);
 }
 
@@ -232,6 +241,10 @@ function Caption() {
 
   const claimCount = claims.phase === "ready" ? claims.claims.length : 0;
   const lineIn = { report, problem, translate: translate.state, plain: plain.state, claims: claimCount, actions: actions?.length ?? 0, byline };
+  const line = { sentence: lineSentence(lineIn), chips: lineChips(lineIn) };
+  const chip = report ? chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks) : null;
+  // U-67 (EF-27): what a screen reader hears is ONE line built from what the eye reads (sentence, facts, source).
+  const spoken = spokenStatus(line.sentence, line.chips, chip?.text);
 
   // U-50: the one contextual action, then what it leaves for More's This page (the translation's toggle, Plain).
   const t = translate.state;
@@ -269,15 +282,15 @@ function Caption() {
         ) : (
           <div className="row" data-testid="cap-row">
             <img className="mark" src="icons/icon-32.png" alt="Distill" />
-            <span className="status vh" role="status" data-testid="cap-status" title={status} aria-describedby="cap-keys">{status}</span>
+            {/* The strip's status: the live region says ONE line (U-67, spokenStatus). The full status text (status.ts)
+                stays beside it, unseen and not read out, as the line's title and what the e2e specs read. */}
+            <span className="status vh" role="status" data-testid="cap-spoken" aria-describedby="cap-keys">{spoken}</span>
+            <span className="status vh" aria-hidden="true" data-testid="cap-status" title={status}>{status}</span>
             <span className="vh" id="cap-keys">Press O for the original page.</span>
-            <FirstLine sentence={lineSentence(lineIn)} chips={lineChips(lineIn)} full={status} open={openPart} wrap={!!problem && !report} />
-            {report && (() => {
-              const chip = chipWithChecks(withPageTasks(plainChip(sourceChip(translate.state), plain.state, translate.state.source), claims, gist), checks);
-              // U-60: on a phone the chip says it in fewer letters (data-short, drawn by CSS); its words stay the same.
-              return <span className="chip" data-src={chip.src} title={chip.title} data-testid="cap-chip" data-short={CHIP_SHORT[chip.text] ?? chip.text}
-                {...chip.data}><span className="chip-t">{chip.text}</span></span>;
-            })()}
+            <FirstLine sentence={line.sentence} chips={line.chips} full={status} open={openPart} wrap={!!problem && !report} />
+            {/* U-60: on a phone the chip says it in fewer letters (data-short, drawn by CSS); its words stay the same. */}
+            {chip && <span className="chip" data-src={chip.src} title={chip.title} data-testid="cap-chip" data-short={CHIP_SHORT[chip.text] ?? chip.text}
+              {...chip.data}><span className="chip-t">{chip.text}</span></span>}
             <span className="sp" />
             {!phone && action}
             <button type="button" className="btn more-btn" ref={moreBtn} aria-expanded={more} aria-controls="cap-more" disabled={!report}

@@ -4,7 +4,7 @@
 import { findContacts } from "@distill/engine";
 import { applyLocate } from "@distill/web/dom";
 import type { ContactItem } from "../messages";
-import { ringCss } from "./marks";
+import { noteFloor, ringCss } from "./marks";
 
 /** Item id -> where it was found, by the last readContacts. Never leaves the page. */
 let where = new Map<string, Element>();
@@ -70,9 +70,11 @@ export function markOnPage(doc: Document, el: Element): void {
   applyLocate(doc, [el], undefined, instant);
   // r5-07: the active mark's ring (caption/marks.ts) over applyLocate's outline: system colours, not Distill's own.
   ringPlace(doc, el);
-  // The strip covers the bottom of the window: 46 px at first sight, up to 45% with More open.
-  if (win && inView && r.bottom > win.innerHeight * 0.5) {
-    win.scrollBy({ top: r.bottom - win.innerHeight * 0.4, behavior: instant ? "auto" : "smooth" });
+  // The strip covers the bottom of the window: 46 px at first sight, up to 60% with More open (then the place goes just
+  // above it, not to 40% of the window, which the strip would cover).
+  const floor = win ? Math.min(win.innerHeight * 0.5, noteFloor(doc, win, 64)) : 0;
+  if (win && inView && r.bottom > floor) {
+    win.scrollBy({ top: r.bottom - Math.min(win.innerHeight * 0.4, floor - 8), behavior: instant ? "auto" : "smooth" });
   }
   if (unmark) clearTimeout(unmark);
   unmark = setTimeout(() => {

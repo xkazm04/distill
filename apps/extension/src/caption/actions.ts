@@ -12,7 +12,7 @@ import { findActions, findContacts, type FoundAction } from "@distill/engine";
 import type { ActionItem } from "../messages";
 import type { CleanContext } from "./context";
 import { markOnPage } from "./contact";
-import { ACTIVE_PRIORITY, actionLineCss, activeCss, marksShown, QUIET_PRIORITY } from "./marks";
+import { ACTIVE_PRIORITY, actionLineCss, activeCss, bringAboveStrip, marksShown, QUIET_PRIORITY } from "./marks";
 import { TEXT_SPLIT_EVENT } from "./textSplit";
 import { mainTextBlocks } from "./translate";
 
@@ -351,13 +351,8 @@ export function showAction(doc: Document, id: string): boolean {
   const h = new H(range);
   h.priority = ACTIVE_PRIORITY;
   reg.set(SHOW_HIGHLIGHT, h);
-  const win = doc.defaultView;
-  const r = range.getBoundingClientRect();
-  // Into the upper third of the window: the strip covers the bottom (up to 45% with More open).
-  if (win && (r.top < 8 || r.bottom > win.innerHeight * 0.5)) {
-    const instant = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    win.scrollTo({ top: Math.max(0, r.top + win.scrollY - win.innerHeight / 3), behavior: instant ? "auto" : "smooth" });
-  }
+  // Into sight above the strip (up to 60% of the window with More open).
+  bringAboveStrip(doc, range.getBoundingClientRect());
   if (showTimer) clearTimeout(showTimer);
   showTimer = setTimeout(() => {
     showTimer = null;

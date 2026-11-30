@@ -9,11 +9,20 @@
 .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
 .btn[aria-disabled="true"]:hover { background: var(--k-surface); }
 .btn.quiet[aria-disabled="true"]:hover { background: transparent; }
-/* U-60 (EF-12): a phone's tour line is "2 of 7 · Main point" in the one 56 px row */
-.tour-short { display: none; }
+/* U-60 (EF-12): a phone's tour line is "2 of 7 · Main point" in the one 56 px row. The counter never gives way; the kind
+   ends in an ellipsis. Back and End are 44 px icons there; the long line stays in the status, unseen, and is read out. */
+.tour-short, .tour-glyph { display: none; }
 @media (max-width: 560px) {
-  .row > .tour-status > .tour-n, .row > .tour-status > .tour-long { display: none; }
-  .row > .tour-status > .tour-short { display: inline; }
-  .row > .tour-status > .tour-short::after { content: attr(data-short); }
-  .row > .tour-status { -webkit-line-clamp: 1; line-clamp: 1; }
+  .row:has(> .tour-status) { gap: var(--k-sp-1); }
+  .row:has(> .tour-status) > .sp { display: none; }
+  .row > .tour-status { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .row > .tour-status > .tour-n, .row > .tour-status > .tour-long { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; }
+  .row > .tour-status > .tour-short { display: flex; min-width: 0; }
+  .tour-count { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tour-count::after, .tour-kind::after { content: attr(data-t); }
+  .tour-kind { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+  .tour-icon-btn { width: var(--k-touch); padding: 0; justify-content: center; }
+  .tour-icon-btn > .tour-word { display: none; }
+  .tour-icon-btn > .tour-glyph { display: block; }
 }

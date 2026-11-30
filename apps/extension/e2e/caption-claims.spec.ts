@@ -125,15 +125,17 @@ test("claims and gist: an English article gets its claims underlined, counted, l
   await frame.getByTestId("cap-claim-show").nth(5).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await expect.poll(async () => (await marks(page)).show).toBe(true);
-  const shown = await page.evaluate(() => {
+  const showing = () => page.evaluate(() => {
     const r = (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-show");
     const range = r ? Array.from(r)[0] : null;
     if (!range) return null;
     const box = range.getBoundingClientRect();
-    return { text: range.toString(), top: box.top, bottom: box.bottom, h: innerHeight };
+    const strip = document.querySelector("distill-caption")!.getBoundingClientRect();
+    return { text: range.toString(), top: box.top, bottom: box.bottom, stripTop: strip.top };
   });
-  expect(shown?.text).toMatch(/^"This is the most important decision/);
-  expect(shown && shown.top >= 0 && shown.bottom <= shown.h * 0.55).toBe(true); // above the strip with More open
+  expect((await showing())?.text).toMatch(/^"This is the most important decision/);
+  // Above the strip with More open (up to 60% of the window now): the scroll may still be easing in.
+  await expect.poll(async () => { const s = await showing(); return !!s && s.top >= 0 && s.bottom <= s.stripTop; }).toBe(true);
   await shot(page, "r2-01-demo-more");
 
   // Original: no marks (it closes More); Back to Distill, then Check again: the marks again.

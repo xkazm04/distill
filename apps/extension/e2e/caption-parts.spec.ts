@@ -128,14 +128,23 @@ test("more: ONE body height on every tab, scrolling inside; the tab row and the 
     return { tabs: Math.round(tabsBox?.y ?? -1), body: Math.round(body?.height ?? -1), foot: Math.round(foot?.y ?? -1), host: await hostHeight(page) };
   };
   const first = await boxes();
-  expect(first.body).toBeGreaterThan(80);
-  expect(first.body).toBeLessThanOrEqual(360);
-  expect(first.host).toBeLessThanOrEqual(Math.round(900 * 0.45) + 1);
+  // Room to read: more than the old 45% cap's 270 px at 1280 x 900, at most 480 px, the strip within 60% of the window.
+  expect(first.body).toBeGreaterThan(360);
+  expect(first.body).toBeLessThanOrEqual(480);
+  expect(first.host).toBeLessThanOrEqual(Math.round(900 * 0.6) + 1);
   for (const t of await tabs(frame)) {
     await frame.getByTestId(`cap-tab-${t}`).click();
     await settled(page);
     expect(await boxes(), `tab ${t}`).toEqual(first);
   }
+  // A short window: the strip stays within its 60%, the body gives way, the tabs, the footer and the row stay on screen.
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await settled(page);
+  await expect.poll(() => hostHeight(page)).toBeLessThanOrEqual(Math.round(560 * 0.6) + 1);
+  const short = await boxes();
+  expect(short.body).toBeGreaterThan(80);
+  expect(short.body).toBeLessThan(first.body);
+  for (const id of ["cap-tabs", "cap-more-foot", "cap-original"]) await expect(frame.getByTestId(id)).toBeInViewport();
 });
 
 test("more in parts: a form that asks things of the reader opens on Do; a page with neither opens on This page", async ({ distill }) => {
@@ -198,12 +207,23 @@ test("more in parts: proper tabs - arrows, Home and End move and focus; More alw
 
 // ---- r5-03 ----------------------------------------------------------------------------------------------------------
 
-test("first line: a sentence plus ONE chip and +n more (U-50); each chip opens its own section of More (U-65); the full text stays for screen readers", async ({ distill }) => {
+test("first line: a sentence plus ONE chip and +n more (U-50); each chip opens its own section of More (U-65); a screen reader hears ONE line built from them (U-67)", async ({ distill }) => {
   const { page, frame } = await open(distill, "caption-parts", { width: 1440, height: 900 });
   await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
   const status = (await frame.getByTestId("cap-status").textContent()) ?? "";
-  await expect(frame.getByTestId("cap-status")).toHaveAttribute("role", "status");
   await expect(frame.getByTestId("cap-line")).toHaveAttribute("title", status);
+  // U-67 (EF-27): the live region is one line in the words the eye reads: the sentence, every fact (the folded ones
+  // too), then where the AI ran. The full status text is not read out a second time.
+  const spoken = frame.getByTestId("cap-spoken");
+  await expect(spoken).toHaveAttribute("role", "status");
+  await expect(frame.getByTestId("cap-status")).not.toHaveAttribute("role", /./);
+  await expect(frame.getByTestId("cap-status")).toHaveAttribute("aria-hidden", "true");
+  await expect(frame.getByRole("status")).toHaveCount(1);
+  const source = (await frame.getByTestId("cap-chip").locator(".chip-t").textContent()) ?? "";
+  await expect(spoken).toHaveText(new RegExp(`^Page cleaned\\. 6 claims to check\\. Published 3 years ago, updated [^.]+ ago\\. 7 distractions removed\\. `
+    + `The cookie banner's own reject button was pressed for you\\. 1 video paused\\. ${source}\\.$`));
+  expect(await spoken.textContent()).not.toContain("Open ");
+  await expect(spoken).toHaveAccessibleDescription("Press O for the original page.");
   await expect(frame.getByTestId("cap-sentence")).toHaveText("Page cleaned");
   // U-50: the most useful fact as the one chip (claims before the date and removed); the rest fold into "+n more".
   const facts = frame.getByTestId("cap-fact");
@@ -361,5 +381,5 @@ test("phone: reduced motion - the sheet changes size without easing; desktop kee
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByTestId("cap-more")).not.toHaveAttribute("data-sheet", /./);
   await expect(frame.getByTestId("cap-sheet-grip")).toBeHidden();
-  expect(await hostHeight(tab.page)).toBeLessThanOrEqual(Math.round(900 * 0.45));
+  expect(await hostHeight(tab.page)).toBeLessThanOrEqual(Math.round(900 * 0.6));
 });

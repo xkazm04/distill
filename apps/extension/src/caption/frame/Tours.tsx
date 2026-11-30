@@ -143,8 +143,18 @@ export function stepLine(run: TourRun): string {
 export function phoneStep(run: TourRun): string {
   const item = run.tour.items[run.index];
   if (!item) return "";
-  const kind = /^([^:]{1,24}?)(?: \d+)?:/.exec(item.label)?.[1] ?? item.label;
-  return `${run.index + 1} of ${run.tour.items.length} · ${kind}`;
+  return `${phoneCount(run)} · ${phoneKind(run)}`;
+}
+
+/** "2 of 7": the phone line's counter, never cut. */
+export function phoneCount(run: TourRun): string {
+  return `${run.index + 1} of ${run.tour.items.length}`;
+}
+
+/** "Main point": the phone line's step kind, which gives way (an ellipsis) before the counter does. */
+export function phoneKind(run: TourRun): string {
+  const label = run.tour.items[run.index]?.label ?? "";
+  return /^([^:]{1,24}?)(?: \d+)?:/.exec(label)?.[1] ?? label;
 }
 
 /** The tours of the page and the one running. The contacts are read once the report is in, and again as parts come
@@ -230,13 +240,25 @@ export function TourRow(props: { tours: ToursState }) {
     <>
       <span className="status tour-status" role="status" data-testid="cap-tour-status" data-tour={run.tour.id} title={line}>
         <span className="tour-n">{head}</span><span className="tour-long">{line.slice(head.length)}</span>
-        {/* U-60 (EF-12): on a phone the line is "2 of 7 · Main point", the kind only (the page shows the words) */}
-        <span className="tour-short" aria-hidden="true" data-short={phoneStep(run)} />
+        {/* U-60 (EF-12): on a phone the line is "2 of 7 · Main point", the kind only (the page shows the words). The
+            counter never gives way; the kind ends in an ellipsis. Drawn from data (CSS), so the status reads as stepLine. */}
+        <span className="tour-short" aria-hidden="true">
+          <span className="tour-count" data-t={phoneCount(run)} /><span className="tour-kind" data-t={` · ${phoneKind(run)}`} />
+        </span>
       </span>
       <span className="sp" />
-      <button type="button" className="btn quiet" onClick={back} aria-disabled={run.index === 0} data-testid="cap-tour-back">Back</button>
+      {/* On a phone Back and End are 44 px icons, so the line has room; their names stay "Back" and "End the tour ...". */}
+      <button type="button" className="btn quiet tour-icon-btn" onClick={back} aria-disabled={run.index === 0} aria-label="Back" data-testid="cap-tour-back">
+        <svg className="k-icon tour-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
+        <span className="tour-word">Back</span>
+      </button>
       <button type="button" className="btn primary" ref={nextBtn} onClick={last ? end : next} data-testid="cap-tour-next">{last ? "Done" : "Next"}</button>
-      <button type="button" className="btn quiet" onClick={end} aria-label={`End the tour ${run.tour.title}`} data-testid="cap-tour-end">End</button>
+      <button type="button" className="btn quiet tour-icon-btn" onClick={end} aria-label={`End the tour ${run.tour.title}`} data-testid="cap-tour-end">
+        <svg className="k-icon tour-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+          strokeWidth="1.5" strokeLinecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+        <span className="tour-word">End</span>
+      </button>
     </>
   );
 }

@@ -223,3 +223,47 @@ test("tours: Just the facts steps through the gist's points, then the claims, wi
   await openMore(frame, "cap-claims");
   await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size ?? 0)).toBe(6);
 });
+
+test("tours on a phone (U-60): one row, \"2 of 4 · Bring\": the counter whole, the kind gives way first; Back and End are 44 px icons with their names", async ({ distill }) => {
+  const tab = await distill.openTab("caption-actions");
+  const page = tab.page;
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await startCaption(distill.worker, tab.id)).toBe(true);
+  const frame = await captionFrame(page);
+  await firstSight(frame);
+  await expect(frame.getByTestId("cap-status")).toHaveText(/7 things to do$/, { timeout: 10_000 });
+  await openMore(frame, "cap-tour-start-before");
+  await frame.getByTestId("cap-tour-start-before").click();
+  await frame.getByTestId("cap-tour-next").click();
+  // The status still holds the whole step (it is what is read out); the eye reads the short line.
+  await expect(step(frame)).toHaveText("Step 2 of 4 · Bring: občanský průkaz a doklad o zaplacení za loňský rok");
+  await shot(page, "u60-phone-tour-390");
+  const line = () => step(frame).evaluate((s) => {
+    const count = s.querySelector<HTMLElement>(".tour-count")!;
+    const kind = s.querySelector<HTMLElement>(".tour-kind")!;
+    const shown = (el: Element) => getComputedStyle(el, "::after").content.replace(/^"|"$/g, "");
+    return { count: shown(count), kind: shown(kind), countCut: count.scrollWidth > count.clientWidth + 0.5, countW: count.getBoundingClientRect().width,
+      row: s.closest("[data-testid=cap-row]")!.getBoundingClientRect().height, kindW: kind.clientWidth, kindFull: kind.scrollWidth };
+  });
+  const a = await line();
+  expect(a.count).toBe("2 of 4");
+  expect(a.kind).toBe(" · Bring");
+  expect(a.countCut).toBe(false);
+  expect(a.countW).toBeGreaterThan(30);
+  expect(a.kindW, "the kind whole at 390 px").toBeGreaterThanOrEqual(a.kindFull);
+  expect(a.row).toBeLessThanOrEqual(56);
+  await expect(frame.getByTestId("cap-tour-back")).toHaveAccessibleName("Back");
+  await expect(frame.getByTestId("cap-tour-end")).toHaveAccessibleName(/^End the tour /);
+  for (const id of ["cap-tour-back", "cap-tour-next", "cap-tour-end", "cap-original"]) {
+    const b = await frame.getByTestId(id).boundingBox();
+    expect(b?.width, id).toBeGreaterThanOrEqual(44);
+    expect(b?.height, id).toBeGreaterThanOrEqual(44);
+  }
+  // At 320 px the kind ends in an ellipsis; the counter stays whole.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(async () => { const l = await line(); return l.kindW < l.kindFull; }).toBe(true);
+  const b = await line();
+  expect(b.countCut).toBe(false);
+  expect(b.countW).toBeGreaterThanOrEqual(a.countW - 0.5);
+  await shot(page, "u60-phone-tour-320");
+});

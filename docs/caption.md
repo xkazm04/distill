@@ -519,7 +519,11 @@ own sections below. Contract 405c158; seven builders; merged and integrated on m
   description (YouTube: the whole description from the served player data, for the video in the address bar only);
   Skip while a part the description names as a sponsor plays.
 - **r4-07 Product facts** (`engine/product.ts`, `caption/product.ts`, `frame/Product.tsx`): schema.org Product/Offer,
-  microdata, then the page's labels (Czech and English); Show me for facts read from the page.
+  microdata, then the page's labels (Czech and English); Show me for facts read from the page. U-66: the facts the
+  page shows (drawn, not in a part Clean hid; in view or a scroll away) are not repeated: More names them in one line,
+  "Price, stock, delivery, warranty and returns are on the page. [Show me the price]". Rows stay for facts from the
+  shop's data and facts in a hidden part; the specifications sit behind a disclosure, each with Show me. Video
+  chapters stay as they are: they are controls that move the player, not repeated facts.
 - **r4-08 Tours** (`caption/tour.ts`, `frame/Tours.tsx`): Just the facts, Call or write, Before you go; started by hand,
   steps over what Distill already found; things to do in hidden parts are left out.
 
@@ -798,8 +802,12 @@ open its body keeps the height of the tallest part shown so far, so the tab row 
 section kept its data-testid; the e2e helpers `showPart(frame, testid)` and `openMoreAt(frame, testid)` open the part
 that holds a section, and the specs that look inside More call them.
 
-**The first line (r5-03).** `cap-status` keeps the full status text (`status.ts`, unchanged), visually hidden and read
-out (`role=status`): every spec that reads it reads the same words. What the eye reads is `cap-line`
+**The first line (r5-03).** `cap-status` keeps the full status text (`status.ts`, unchanged), visually hidden: every
+spec that reads it reads the same words. U-67: it is no longer what a screen reader hears (`aria-hidden`); the one live
+region, `cap-spoken` (`role=status`, described by "Press O for the original page."), says ONE line built from what the
+eye reads (`lineParts.ts` `spokenStatus`): the sentence, every fact chip's title without its "Open ...", then the
+source chip's words, e.g. "Page cleaned. 6 claims to check. 7 distractions removed. On this device.". O toggles
+Original from anywhere in the strip except while typing in a box. What the eye reads is `cap-line`
 (`frame/FirstLine.tsx`, `frame/lineParts.ts`): a short sentence ("Page cleaned", "Cleaned · in English", "Showing plain
 words", "Cookies rejected · nothing else to remove") plus chips with a number: `7 removed`, `6 claims`, `4 to do`,
 `published 3 years ago` (when updated well after), `cookies rejected`, `paused 1 video`. Each chip is a button that
@@ -817,7 +825,10 @@ keyboard works it through the buttons and ArrowUp / ArrowDown on the handle. The
 (`distill:caption:size` carries `sheet` and `drag`, and answers the window's height); `page.ts` sizes it up to
 `SHEET_MAX_SHARE` (0.92) and drops the height easing while a finger drags and under reduced motion. Every button, link,
 tab and switch is at least 44 x 44 px there (the AI chip is 44 px tall with its pill drawn inside). Desktop keeps More
-above the row and the 45% cap.
+above the row. The strip's cap is 45% of the window, and 60% while More is open (`STRIP_MORE_SHARE`; the frame's
+`distill:caption:size` carries `more`): More's body has one height, min(60% of the window, 480 px), scrolls inside,
+and on a short window gives way first, so the tabs, the footer and the row stay on screen. Show me then brings its words
+just above the strip (`marks.ts` `bringAboveStrip`).
 
 Tests: `frame/parts.test.ts`, `frame/lineParts.test.ts`, and `e2e/caption-parts.spec.ts` on the demo page
 `caption-parts.html` (an article with clutter, a cookie banner with its own reject, claims, an old byline updated

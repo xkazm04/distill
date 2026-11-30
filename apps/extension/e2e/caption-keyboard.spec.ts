@@ -144,6 +144,50 @@ test("keyboard: Tab reaches the strip from the page; every control in the row an
   await expect(frame.getByTestId("cap-original")).toBeVisible();
 });
 
+test("keyboard: O toggles Original from anywhere in the strip (U-67), not while typing in a box; the key is said and shown", async ({ distill }) => {
+  const { page, frame } = await open(distill, "caption-parts");
+  await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
+  const shown = () => page.evaluate(() => document.documentElement.hasAttribute("data-distill-original"));
+  // Said to a screen reader with the status, and in the button's title and aria-keyshortcuts.
+  await expect(frame.getByTestId("cap-spoken")).toHaveAccessibleDescription("Press O for the original page.");
+  await expect(frame.getByTestId("cap-original")).toHaveAttribute("aria-keyshortcuts", "o");
+  await expect(frame.getByTestId("cap-original")).toHaveAttribute("title", /\(O\)/);
+
+  // Focus on More (not on Original): O shows the original page, O again comes back.
+  await frame.getByTestId("cap-more-btn").focus();
+  await page.keyboard.press("o");
+  await expect(frame.getByTestId("cap-back")).toBeVisible();
+  expect(await shown()).toBe(true);
+  await page.keyboard.press("O");
+  await expect(frame.getByTestId("cap-original")).toBeVisible();
+  expect(await shown()).toBe(false);
+
+  // With More open, from one of its tabs: O shows the original (and More closes).
+  await frame.getByTestId("cap-more-btn").click();
+  await frame.locator('[role="tab"][aria-selected="true"]').focus();
+  await page.keyboard.press("o");
+  await expect(frame.getByTestId("cap-back")).toBeVisible();
+  await expect(frame.getByTestId("cap-more")).toHaveCount(0);
+  await page.keyboard.press("o");
+  await expect(frame.getByTestId("cap-original")).toBeVisible();
+
+  // Typing in Ask's box: an "o" is a letter, not the key.
+  await frame.getByTestId("cap-more-btn").click();
+  await frame.getByTestId("cap-tab-page").click();
+  const ask = frame.getByTestId("cap-ask-input");
+  await expect(ask).toBeEnabled();
+  await ask.click();
+  await expect(ask).toBeFocused();
+  await ask.pressSequentially("so");
+  await expect(ask).toHaveValue("so");
+  await expect(frame.getByTestId("cap-original")).toBeVisible();
+  expect(await shown()).toBe(false);
+  // A modifier with it is not the key either (Ctrl+O is the browser's).
+  await frame.getByTestId("cap-more-btn").focus();
+  await page.keyboard.press("Alt+o");
+  expect(await shown()).toBe(false);
+});
+
 test("keyboard: a tour from the keyboard - start, next, back, end; every control ringed and named", async ({ distill }) => {
   const { page, frame } = await open(distill, "caption-claims");
   await expect(frame.getByTestId("cap-status")).toHaveText(/claims to check/, { timeout: 15_000 });
