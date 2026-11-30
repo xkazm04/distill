@@ -28,3 +28,24 @@
   in error detection (looksLikeError / readErrors on that page), not a stale test: fix the detector, not the pattern.
 - The extension's Google link is unit-tested only; the hosted sign-in page opens its popup from a postMessage, not a
   click inside the frame. Check it once in real Chrome with the extension loaded.
+
+## Found by forging the registry subjects (2026-11-30)
+
+Deviations recorded when the device-first-hybrid-inference and page-transforming-extension subjects were reconciled
+against this repo (ai-registry, branch forge/hybrid-inference-and-page-extension). The standard stays; these are ours.
+
+- **Device only is a request.** With no on-device engine in the browser, the SDK may send even `only_on_device` to the
+  cloud (`apps/web/src/ai.ts:239`). A values task must check for the engine itself and carry no cloud configuration.
+- **The letter photo is classed `page`** (`packages/engine/src/route.ts:7`). Its privacy rests on the one screen that
+  always passes `place`. A person's own records deserve their own class.
+- **Busy failures are not grouped.** Each claim shows its own busy failure and Try again, and automatic checks keep
+  spending quota. The film's take saw every claim fail with 429/5xx.
+- **Nothing shares the on-device session.** Background work in several open tabs held the single session; later tasks
+  hung for minutes during the film's take.
+- **Translation sends inline code.** The skip list has `pre`, but not `code`, `kbd`, `samp` or `var`.
+- **Restore failures reach the strip as plain error text** (`content.ts:192`). The strip can show them but not act on
+  them.
+- **`check-dist` checks only one test hook** (`scripts/check-dist.mjs:26`). The other hooks and the stand-in model's
+  key are absent today only because the build mode strips them.
+- **`use_dynamic_url` is still off.** A page can detect the extension; `docs/caption.md` already lists this as open.
+- **Remaining for the film:** the on-device Layout did not finish within 3 minutes on the pricing demo.
