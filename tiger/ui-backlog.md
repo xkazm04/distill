@@ -8,6 +8,21 @@ Every scanner ran the real UI. They covered 1280×900 and 390×844, light and da
 - ★ = both models found it independently.
 - Columns: Imp = impact (H/M/L), Eff = effort (S/M/L), Demo = visible in the demo recording.
 
+## Status: built 2026-11-29/30 (waves A-D merged to master)
+
+All 60 items built through 8 builders in 4 waves. Gates on merged master: `npm run check` green; full extension e2e 176 passed, 16 skipped, 1 failed (the pre-existing `caption-translate.spec.ts:28`, see backlog.md).
+Left partial, on purpose:
+- U-35: the views are still named "Read / Fill a form / New layout". Renaming them reaches Home copy and many specs.
+- U-45: the loading line does not name where the work runs. The router only knows after the run.
+- U-46: the optional "What do I have to do?" button.
+- U-47: the Home footer link targets.
+- U-66: Video chapters were left as they are, because they are controls, not repeated facts.
+- U-67: the status wording is not rebuilt from the sentence and chips, because about 170 spec matches depend on it.
+- More's body is capped at 45vh, which is about 270 px at 1280×900.
+- The phone tour row still cuts "2 of 7 ...".
+
+Flaky under load: the web unit tests `printOnly.test` and `handrail.test`, and `caption-marks.spec.ts:174`. Each passes alone.
+
 ## Root causes (what all four reports agree on)
 
 1. **Everything is on screen at once.**
