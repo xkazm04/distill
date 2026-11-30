@@ -5,12 +5,14 @@
 // text nodes, keeps working; each block with a mark carries a data-distill-claim attribute naming its claims. When the
 // text of a marked block changes (a translation goes in or comes out, the page rewrites it) the marks are found again
 // a moment later; a sentence no longer on the page is simply not marked. Original takes the marks off and Back to
-// Distill puts them back; close takes everything away (page.ts calls clearClaims).
+// Distill puts them back; close takes everything away (page.ts calls clearClaims). U-57 (D4): the lines are drawn only
+// while the claims are asked for (More shows them, a tour runs, or "Keep marks on the page" is on: marks.ts marksShown);
+// the claims are still found and named on their blocks meanwhile, and Show me always shows.
 import { findSentence } from "@distill/engine";
 import type { ClaimMark, TextBlock } from "../messages";
 import type { CleanContext } from "./context";
 import { markOnPage } from "./contact";
-import { ACTIVE_PRIORITY, activeCss, CLAIM_LINE, QUIET_PRIORITY, underlineCss } from "./marks";
+import { ACTIVE_PRIORITY, activeCss, CLAIM_LINE, marksShown, QUIET_PRIORITY, underlineCss } from "./marks";
 import { TEXT_SPLIT_EVENT } from "./textSplit";
 import { mainTextBlocks } from "./translate";
 
@@ -146,7 +148,7 @@ function paint(doc: Document): number {
   }
   for (const [el, list] of onBlock) el.setAttribute(CLAIM_ATTR, list.join(" "));
   // Original shows the page as it was: no marks (the attributes stay, they change nothing on screen).
-  if (reg && H && !doc.documentElement.hasAttribute(ORIGINAL)) for (const [name, ranges] of byName) {
+  if (reg && H && !doc.documentElement.hasAttribute(ORIGINAL) && marksShown("claims")) for (const [name, ranges] of byName) {
     const h = new H(...ranges);
     h.priority = QUIET_PRIORITY;
     reg.set(name, h);
@@ -189,6 +191,11 @@ export function markClaims(doc: Document, claims: readonly ClaimMark[]): number 
   const found = paint(doc);
   watch(doc);
   return found;
+}
+
+/** U-57: the claims' lines drawn or taken off as asked now (marks.ts marksShown), on the text as it stands. */
+export function repaintClaims(doc: Document): void {
+  if (marks) paint(doc);
 }
 
 /** Scrolls to `sentence` in block `blockId` and highlights it for a moment. False when it is not on the page. When the

@@ -49,10 +49,16 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   await firstSight(frame);
   await expect(frame.getByTestId("cap-status")).toHaveText(/7 things to do$/, { timeout: 10_000 });
 
-  // Quiet: seven washed ranges at full strength on this light page, under the active priority.
+  // U-57 (D4): no quiet mark at first sight; the things to do are asked for by showing their list in More.
+  await page.waitForTimeout(500);
+  expect((await marksNow(page)).ranges["distill-action"] ?? 0).toBe(0);
+  await openMore(frame, "cap-actions");
+
+  // Quiet: seven ranges underlined (a line in the text's own colour, no wash), under the active priority.
   await expect.poll(async () => (await marksNow(page)).ranges["distill-action"]).toBe(7);
   let now = await marksNow(page);
-  expect(now.wash).toBe(32);
+  expect(now.wash).toBeNull();
+  expect(await page.locator("#distill-actions-style").textContent()).toContain("::highlight(distill-action) { text-decoration: underline solid color-mix(in srgb, currentColor 60%, transparent);");
   expect(now.priority["distill-action"]).toBe(0);
 
   // Round 3's text splits: dates written your way wrap the deadline in a span of its own; the marks are found again
@@ -65,7 +71,6 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   expect(texts).toContain("Kdo žádá o osvobození od poplatku, musí žádost podat do 28. 2. 2027.");
 
   // U-53 (owner D4): no legend in More: the marks show only while their list is open, so they need no key.
-  await openMore(frame, "cap-actions");
   await expect(frame.getByTestId("cap-marks-key")).toHaveCount(0);
 
   // Active: Show me paints over the wash, in the system's find-in-page colours.
@@ -100,36 +105,39 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   // Contrast on this light page (white main column, dark green text).
   const light = contrastOf((await markColours(page, "#pay"))!);
   expect(light).not.toBeNull();
-  expect(light!.wash).toBe(now.wash);
-  expect(light!.textOnWash).toBeGreaterThanOrEqual(4.5);
+  // U-57: the quiet line is drawn in the text's own colour (at 60%): as readable as the page's own text allows.
+  expect(light!.underline).toBeGreaterThanOrEqual(4.5);
   expect(light!.activeText).toBeGreaterThan(19);
   expect(light!.ring).toBeGreaterThanOrEqual(4.4);
   // Chromium's system colours, as the pure table assumes them.
   expect([light!.colours.mark, light!.colours.markText]).toEqual(["rgb(255, 255, 0)", "rgb(0, 0, 0)"]);
 
-  // Dark page on: the wash is weighed again on the new colours and the text on it still reads.
+  // Dark page on: the line follows the text's new colour by itself, and the ring still stands out.
   await showPart(frame, "cap-dark"); // r5-02: Settings
   await frame.getByTestId("cap-dark").click();
   await expect(frame.getByTestId("cap-dark")).toBeChecked();
   await page.waitForTimeout(500);
   const dark = contrastOf((await markColours(page, "#pay"))!);
-  now = await marksNow(page);
   expect(dark).not.toBeNull();
-  expect(now.wash).toBe(dark!.wash);
-  expect(dark!.textOnWash).toBeGreaterThanOrEqual(Math.min(4.5, dark!.text));
+  expect(dark!.underline).toBeGreaterThanOrEqual(Math.min(4.5, dark!.text));
   expect(dark!.ring).toBeGreaterThanOrEqual(4.4);
   await showPart(frame, "cap-actions");
   await items.nth(5).getByTestId("cap-action-show").click();
   await page.waitForTimeout(400);
   await shot(page, "r5-07-demo-darkpage");
   await showPart(frame, "cap-dark");
+  // U-57: Settings shows no list of things to do: their lines are off while it shows.
+  await expect.poll(async () => (await marksNow(page)).ranges["distill-action"] ?? 0).toBe(0);
   await frame.getByTestId("cap-dark").click();
   await expect(frame.getByTestId("cap-dark")).not.toBeChecked();
+  await showPart(frame, "cap-actions");
+  await expect.poll(async () => (await marksNow(page)).ranges["distill-action"]).toBe(7);
 
   // Original: no mark at all; Back to Distill: the quiet marks again.
   await frame.getByTestId("cap-original").click();
   await expect.poll(async () => Object.keys((await marksNow(page)).ranges).filter((n) => n !== "distill-action-show")).toEqual([]);
   await frame.getByTestId("cap-back").click();
+  await openMore(frame, "cap-actions"); // Original closed More: the list asked for again
   await expect.poll(async () => (await marksNow(page)).ranges["distill-action"]).toBe(7);
 
   // Close: nothing is left, and the article is as it was (a ring still up included).
@@ -144,22 +152,22 @@ test("marks: things to do get the quiet wash, Show me and a place get the active
   await info.attach("r5-07-contrast-demo.json", { body: JSON.stringify(table, null, 2), contentType: "application/json" });
 });
 
-test("marks: on a page dark already with grey text the wash is fainter and the text on it still reads 4.5:1", async ({ distill }, info) => {
+test("marks: on a page dark already with grey text the line is in the text's own colour and nothing covers the words", async ({ distill }, info) => {
   const tab = await distill.openTab("caption-marks-dark");
   const page = tab.page;
   await page.setViewportSize({ width: 1280, height: 800 });
   expect(await startCaption(distill.worker, tab.id)).toBe(true);
   const frame = await captionFrame(page);
   await firstSight(frame);
+  await openMore(frame, "cap-actions");
   await expect.poll(async () => (await marksNow(page)).ranges["distill-action"] ?? 0).toBeGreaterThanOrEqual(4);
   const now = await marksNow(page);
   const dark = contrastOf((await markColours(page, "#pay"))!);
   expect(dark).not.toBeNull();
   expect(dark!.text).toBeGreaterThanOrEqual(4.5);
-  expect(now.wash).toBe(dark!.wash);
-  expect(now.wash).toBeLessThan(32);
-  expect(dark!.textOnWash).toBeGreaterThanOrEqual(4.5);
-  await openMore(frame, "cap-actions");
+  // U-57: no wash at all, so the grey text keeps exactly its own contrast; the line is drawn in that colour.
+  expect(now.wash).toBeNull();
+  expect(dark!.underline).toBe(dark!.text);
   await showPart(frame, "cap-action"); // r5-02: its part of More
   await frame.getByTestId("cap-action").first().getByTestId("cap-action-show").click();
   await page.waitForTimeout(400);
@@ -178,6 +186,10 @@ test("marks: claims are underlined quietly with one line style per verdict, the 
   expect(await startCaption(distill.worker, tab.id)).toBe(true);
   const frame = await captionFrame(page);
   await expect(frame.getByTestId("cap-status")).toHaveText(/6 claims to check$/, { timeout: 15_000 });
+  // U-57 (D4): found and counted, but not drawn until the claims are shown in More.
+  await expect(frame.getByTestId("cap-chip")).toHaveAttribute("data-claims-marked", "6");
+  expect((await marksNow(page)).ranges["distill-claim"] ?? 0).toBe(0);
+  await openMore(frame, "cap-claims");
   await expect.poll(async () => (await marksNow(page)).ranges["distill-claim"]).toBe(6);
   expect((await marksNow(page)).priority["distill-claim"]).toBe(0);
 
@@ -188,7 +200,6 @@ test("marks: claims are underlined quietly with one line style per verdict, the 
   }
 
   // U-53 (owner D4): no legend; each verdict pill names itself.
-  await openMore(frame, "cap-claims");
   await expect(frame.getByTestId("cap-marks-key")).toHaveCount(0);
 
   await showPart(frame, "cap-claim-show"); // r5-02: its part of More
@@ -212,14 +223,20 @@ test("marks: claims are underlined quietly with one line style per verdict, the 
     const cs = getComputedStyle(box);
     return { radius: cs.borderRadius, font: cs.fontSize, border: cs.borderTopWidth, maxWidth: cs.maxWidth, title: !!box.querySelector(".title") };
   });
-  expect(linkBox).toEqual({ radius: "8px", font: "13px", border: "1px", maxWidth: "320px", title: true });
+  // U-59: the Distill look (radius 10, 14 px, the brand's card), not the system's.
+  expect(linkBox).toEqual({ radius: "10px", font: "14px", border: "1px", maxWidth: "320px", title: true });
   await shot(page, "r5-07-demo-linknote");
+  // U-57: More closed: the claims' lines are off.
+  expect((await marksNow(page)).ranges["distill-claim"] ?? 0).toBe(0);
 
-  // Original and close.
+  // Original and close (with the claims shown again).
   await page.mouse.move(0, 0);
+  await openMore(frame, "cap-claims");
+  await expect.poll(async () => (await marksNow(page)).ranges["distill-claim"]).toBe(6);
   await frame.getByTestId("cap-original").click();
   await expect.poll(async () => (await marksNow(page)).ranges["distill-claim"] ?? 0).toBe(0);
   await frame.getByTestId("cap-back").click();
+  await openMore(frame, "cap-claims"); // Original closed More: the claims asked for again
   await expect.poll(async () => (await marksNow(page)).ranges["distill-claim"]).toBe(6);
   expect(await startCaption(distill.worker, tab.id)).toBe(false);
   await expect.poll(() => traces(page)).toEqual({ names: [], left: 0 });
@@ -256,6 +273,9 @@ test("marks: the explain note has the link note's shape", async ({ distill }) =>
     const cs = getComputedStyle(el);
     return { radius: cs.borderRadius, font: cs.fontSize, border: cs.borderTopWidth, maxWidth: cs.maxWidth, title: !!el.querySelector(".title"), padding: cs.padding };
   });
-  expect(box).toEqual({ radius: "8px", font: "13px", border: "1px", maxWidth: "320px", title: true, padding: "8px 10px" });
+  // U-59: the Distill look, as the link note.
+  expect(box).toEqual({ radius: "10px", font: "14px", border: "1px", maxWidth: "320px", title: true, padding: "10px 12px" });
+  // Where it came from, as the strip's source chip.
+  expect(await page.evaluate(() => document.querySelector("distill-explain-note")!.shadowRoot!.querySelector(".src")?.getAttribute("data-src"))).toBe("on_device");
   await shot(page, "r5-07-demo-explainnote");
 });

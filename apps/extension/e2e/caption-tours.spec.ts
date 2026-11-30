@@ -181,7 +181,9 @@ test("tours: Just the facts steps through the gist's points, then the claims, wi
   await expect(frame.getByTestId("cap-gist")).toHaveAttribute("data-phase", "ready");
   const points = await frame.getByTestId("cap-gist-point").locator(".gist-text").allTextContents();
   expect(points).toHaveLength(3);
-  // The claims as the page underlines them, to compare with the tour's steps.
+  // The claims as the page underlines them, to compare with the tour's steps (U-57: drawn while Check shows them).
+  await showPart(frame, "cap-claims");
+  await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size ?? 0)).toBe(6);
   const claims = await page.evaluate(() => Array.from((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim") ?? [], (r) => r.toString().replace(/\s+/g, " ").trim()));
   expect(claims).toHaveLength(6);
 
@@ -211,9 +213,13 @@ test("tours: Just the facts steps through the gist's points, then the claims, wi
   expect(new Set(seen).size).toBe(seen.length);
   expect(claimSteps).toEqual(claims.filter((c) => claimSteps.includes(c)));
 
+  // U-57: while the tour runs (More closed), the claims' lines show beside the step.
+  expect(await page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size)).toBe(6);
   await page.keyboard.press("Escape");
   await expect(step(frame)).toHaveCount(0);
   expect(await tourWords(page)).toBeNull();
-  // The claims' own marks are untouched by the tour.
-  expect(await page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size)).toBe(6);
+  // The tour over and More shut, the page carries no quiet mark; the claims are kept and come back with Check.
+  await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size ?? 0)).toBe(0);
+  await openMore(frame, "cap-claims");
+  await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("distill-claim")?.size ?? 0)).toBe(6);
 });

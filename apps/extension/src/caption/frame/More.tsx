@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "./more.css";
 import { nextTab, pickPart, PART_LABEL, PARTS, type Part } from "./parts";
+import { useMarksFor } from "./pageMarks";
 
 // ---- the phone sheet (r5-08) -----------------------------------------------------------------------------------------
 
@@ -139,8 +140,6 @@ export interface MoreProps {
   acts?: ReactNode;
   /** U-61: Original, in the sheet's bar on a phone (the strip's row is hidden while the sheet is open). */
   original?: ReactNode;
-  /** The part showing now (null when More closes), for the page side (U-53/U-57: marks only while their list shows). */
-  onPart?: (p: Part | null) => void;
 }
 
 /** How long a section a chip opened stays washed (U-65). */
@@ -153,7 +152,7 @@ export function More(props: MoreProps) {
   const body = useRef<HTMLDivElement>(null);
   const [measured, setFilled] = useState<Part[] | null>(null);
   const filled = measured ?? ["changes"];
-  const { asked, setAsked, preferred, onPart } = props;
+  const { asked, setAsked, preferred } = props;
 
   // Which panels hold a section: now, and whenever a section comes or goes (an AI answer arriving).
   useLayoutEffect(() => {
@@ -174,10 +173,9 @@ export function More(props: MoreProps) {
   const everFilled = useRef(new Set<Part>());
   for (const p of filled) everFilled.current.add(p);
   const active = asked && everFilled.current.has(asked) ? asked : pickPart(filled, preferred);
-
-  // The page side hears which part shows (U-53/U-57: the claim marks only while Check shows), and null when More shuts.
-  useEffect(() => { if (measured) onPart?.(active); }, [measured, active, onPart]);
-  useEffect(() => () => onPart?.(null), [onPart]);
+  // U-57 (owner D4): the page draws the marks of the list shown here (the claims in Check, the things to do in To do),
+  // none once More closes (pageMarks.ts, the page side's interface).
+  useMarksFor(measured ? active : null);
 
   // U-09: focus goes into More when it opens, on the part's tab (arrows from there; Tab into the part), so a keyboard
   // user does not cross the host page to reach what they just opened. Once, when the tabs are known; Esc or More's

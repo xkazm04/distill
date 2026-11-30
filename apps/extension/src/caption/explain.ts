@@ -33,9 +33,9 @@ const NOT_HERE = `input, textarea, select, option, button, [contenteditable]:not
 export type ExplainSource = "page" | "on_device" | "refused";
 type Phase = "offer" | "asking" | "shown";
 
-// The one note shape of caption/marks.ts (r5-07, shared with the link notes): system colours only, so the note sits on
-// any page and follows the person's light or dark setting and forced colours, with no colour of Distill's own. System
-// fonts only: nothing is loaded. The offer (its one Explain button) is the same box, tighter.
+// The one note shape of caption/marks.ts (r5-07, shared with the link notes), in the Distill look (U-59): the brand's
+// card colours by the person's light or dark setting, system colours under forced colours, where it came from as the
+// strip's source chip. System fonts only: nothing is loaded. The offer (its one Explain button) is the same box, tighter.
 const NOTE_CSS = `${BASE_NOTE_CSS}
 .note:not(.open) { padding: 4px; }
 .note.open { pointer-events: auto; }
@@ -221,7 +221,12 @@ function render(s: State, phase: "asking" | "shown", text: string, source?: Expl
   else delete box.dataset.source;
   const children: HTMLElement[] = [el(s, "div", "title", s.term), el(s, "div", phase === "asking" ? "line busy" : "line", text)];
   const foot = el(s, "div", "foot");
-  if (source) foot.append(el(s, "span", "src", SOURCE_WORDS[source]));
+  if (source) {
+    // U-59: the strip's source chip: a circle on this device, a hollow square where no AI ran (the page's own words).
+    const chip = el(s, "span", "src", SOURCE_WORDS[source]);
+    chip.dataset.src = source === "on_device" ? "on_device" : "none";
+    foot.append(chip);
+  }
   const close = el(s, "button", "", "Close");
   close.type = "button";
   close.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); hide(); });

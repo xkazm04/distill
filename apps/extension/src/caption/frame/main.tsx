@@ -44,6 +44,7 @@ import { GuideButton } from "./Guide";
 import { bodyHeight, More, SHEET_FULL, SHEET_HALF, usePhone, type Sheet } from "./More";
 import { defaultPart, type Part } from "./parts";
 import { MoreFoot, RemovedSection } from "./Removed";
+import { KeepMarksSection } from "./KeepMarks";
 import { FirstLine } from "./FirstLine";
 import { chips as lineChips, sentence as lineSentence } from "./lineParts";
 
@@ -187,18 +188,6 @@ function Caption() {
     wasTouring.current = touring;
   }, [touring]);
 
-  // U-53/U-57 (owner D4): the page side hears which of More's lists shows (distill:caption:marksFor, the page side's
-  // message), so it draws a list's marks only while the list shows: the claims' lines while Check shows, the things to
-  // do's while To do shows; neither while More is shut. Sent on change only.
-  const marksSent = useRef<string | undefined>(undefined);
-  const tellPart = useCallback((p: Part | null) => {
-    const m = { claims: p === "check", actions: p === "do" };
-    const key = `${m.claims}|${m.actions}`;
-    if (marksSent.current === key) return;
-    marksSent.current = key;
-    void send<"distill:caption:marksFor">({ type: "distill:caption:marksFor", ...m }).catch(() => undefined);
-  }, []);
-  useEffect(() => { if (!more || original || touring) tellPart(null); }, [more, original, touring, tellPart]);
 
   const toggleOriginal = useCallback(async () => {
     const on = !original;
@@ -302,7 +291,7 @@ function Caption() {
             instead of leaving the strip for the page. */}
         {more && report && (
           <More asked={asked} setAsked={chooseTab} section={section} phone={phone} sheet={sheet} setSheet={setSheet} close={closeMore} win={winHeight}
-            body={bodyHeight(winH)} onPart={tellPart}
+            body={bodyHeight(winH)}
             preferred={defaultPart({ claims: claimCount, claimsComing: claims.phase === "finding" || claims.phase === "idle", article: report.kind === "article",
               actions: actions?.length ?? 0, actionsComing: actions === null, formOrLetter: report.kind === "form" || report.kind === "letter" || formFields >= ROW_MIN_FIELDS })}
             counts={{ check: claimCount, do: actions?.length ?? 0, changes: report.items.length - report.restored.length }}
@@ -347,6 +336,7 @@ function Caption() {
                   <ConsentSection report={report} setReport={setReport} />
                   <CalmSection report={report} setReport={setReport} />
                   <RememberSection report={report} remember={remember} />
+                  <KeepMarksSection />
                   <p className="set-foot">Kept on this device.</p>
                 </div>
               </>,

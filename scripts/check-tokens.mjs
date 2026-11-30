@@ -154,6 +154,26 @@ for (const f of EXT_SCALE_FILES) {
   });
 }
 console.log(`check-tokens: extension scale checked (${EXT_SCALE_FILES.length} CSS files, ${extScaleSuppressed} suppressed)`);
+
+// The side panel's own stylesheet sits on the web app's styles.css, so it takes the web tokens (--text-*, --radius*,
+// --space-*): no colour literal, no font-size or corner number, and no px or rem gap of its own.
+const PANEL_CSS = ["apps/extension/src/sidepanel/panel.css"];
+const PANEL_SCOPE = { name: "side panel", text: /^var\(--text-[\w-]+\)$/, radius: /^var\(--radius(?:-[\w-]+)?\)$/ };
+const PANEL_GAP = /(?<![\w-])((?:row-|column-)?gap)\s*:[^;}]*?(?<![\w.-])\d*\.?\d+(?:px|rem|em)/g;
+for (const f of PANEL_CSS) {
+  if (!existsSync(f)) { console.error(`check-tokens: ${f} is gone - update PANEL_CSS`); bad++; continue; }
+  const text = readFileSync(f, "utf8");
+  for (const x of shapeFindings(text, PANEL_SCOPE)) {
+    console.error(`${f}:${x.line}: ${x.prop}: ${x.value} - use a web design-system token (var(--text-*) / var(--radius*))`);
+    bad++;
+  }
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (SUPPRESS.test(line)) return;
+    for (const lit of literals(line)) { console.error(`${f}:${i + 1}: raw colour ${lit} - use a theme role`); bad++; }
+    for (const m of line.matchAll(PANEL_GAP)) { console.error(`${f}:${i + 1}: ${m[1]} literal - use var(--space-*)`); bad++; }
+  });
+}
+console.log(`check-tokens: side panel checked (${PANEL_CSS.length} CSS file)`);
 // ==== END extension block ====
 
 if (bad) { console.error(`check-tokens: ${bad} finding(s)`); process.exit(1); }

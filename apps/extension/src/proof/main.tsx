@@ -54,13 +54,20 @@ function useTheme() {
   }, []);
 }
 
+/** U-69: the tasks in plain words, and each status as a chip that says itself (an icon and a word, not colour alone). */
+const TASK_WORDS: Record<TaskResult["task"], string> = { translate: "Translate", claims: "Claims", gist: "Gist", plain: "Plain words", check: "Web check" };
+const STATUS_WORDS: Record<TaskResult["status"], string> = { ok: "Done", skipped: "Skipped", failed: "Failed" };
+const STATUS_ICON: Record<TaskResult["status"], string> = { ok: "✓", skipped: "–", failed: "!" };
+
 function TaskRow(props: { t: TaskResult }) {
   const { t } = props;
   return (
     <tr data-testid="proof-task" data-task={t.task} data-status={t.status} data-src={t.source ?? ""}>
-      <th scope="row">{t.task}</th>
-      <td>{t.status}</td>
-      <td>{t.source ? `${WHERE[t.source]}${t.via ? " (offscreen)" : ""}` : "-"}</td>
+      <th scope="row">{TASK_WORDS[t.task]}</th>
+      <td><span className="pchip" data-status={t.status}><span aria-hidden="true">{STATUS_ICON[t.status]}</span> {STATUS_WORDS[t.status]}</span></td>
+      <td>{t.source
+        ? <span className="chip sm" data-src={t.source}>{WHERE[t.source]}{t.via ? " (offscreen)" : ""}</span>
+        : <span className="note">-</span>}</td>
       <td className="num">{t.ms} ms</td>
       <td className="num">{t.dropped}</td>
       <td className="ans">{answerLine(t)}</td>
@@ -68,18 +75,38 @@ function TaskRow(props: { t: TaskResult }) {
   );
 }
 
+/** "5/5 tasks · 4 on device · 1 in cloud": one fixture in one line. */
+export function fixtureLine(f: FixtureResult): string {
+  const ok = f.tasks.filter((t) => t.status === "ok").length;
+  const parts = [`${ok}/${f.tasks.length} tasks done`];
+  const by = (s: keyof typeof WHERE) => f.tasks.filter((t) => t.status === "ok" && t.source === s).length;
+  for (const s of ["on_device", "in_cloud", "agent"] as const) if (by(s)) parts.push(`${by(s)} ${WHERE[s].toLowerCase()}`);
+  const skipped = f.tasks.filter((t) => t.status === "skipped").length;
+  const failed = f.tasks.filter((t) => t.status === "failed").length;
+  if (skipped) parts.push(`${skipped} skipped`);
+  if (failed) parts.push(`${failed} failed`);
+  return parts.join(" · ");
+}
+
 function FixtureCard(props: { f: FixtureResult; suggestions?: string }) {
   const { f } = props;
   return (
     <section className="fx" data-testid="proof-fixture" data-fixture={f.id}>
-      <h2>{f.title}</h2>
-      <p className="note">Saved copy of {f.url} ({f.savedOn}). {cleanLine(f)}.</p>
-      <table>
-        <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Where it ran</th><th scope="col">Time</th><th scope="col">Door left out</th><th scope="col">Answer</th></tr></thead>
-        <tbody>{f.tasks.map((t) => <TaskRow key={t.task} t={t} />)}</tbody>
-      </table>
-      {/* r4-03: the first web check's Google Search Suggestions, sealed as the strip shows them (r3-02). */}
-      <SearchSuggestions html={props.suggestions} />
+      <details>
+        <summary>
+          <h2>{f.title}</h2>
+          <span className="fx-line" data-testid="proof-fixture-line">{fixtureLine(f)}</span>
+        </summary>
+        <p className="note">Saved copy of {f.url} ({f.savedOn}). {cleanLine(f)}.</p>
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Where it ran</th><th scope="col">Time</th><th scope="col">Dropped by validation</th><th scope="col">Answer</th></tr></thead>
+            <tbody>{f.tasks.map((t) => <TaskRow key={t.task} t={t} />)}</tbody>
+          </table>
+        </div>
+        {/* r4-03: the first web check's Google Search Suggestions, sealed as the strip shows them (r3-02). */}
+        <SearchSuggestions html={props.suggestions} />
+      </details>
     </section>
   );
 }
@@ -161,10 +188,13 @@ function Proof() {
         </p>
       )}
       {results.map((f) => <FixtureCard key={f.id} f={f} suggestions={suggestions[f.id]} />)}
-      <h2 className="sub">The page being read</h2>
+      {/* U-69: no empty frame at rest; it shows once a run starts (the page side measures what it reads, so it must be
+          laid out while it runs). */}
+      <h2 className="sub" hidden={!running && !results.length}>The page being read</h2>
       {/* No allow-scripts: the saved page's own scripts (none are kept) could never run; allow-same-origin lets
           Distill's page-side code read it as it reads a tab's page. */}
-      <iframe ref={frame} className="page" title="The saved page being read" sandbox="allow-same-origin" data-testid="proof-page" />
+      <iframe ref={frame} className="page" title="The saved page being read" sandbox="allow-same-origin" data-testid="proof-page"
+        hidden={!running && !results.length} />
     </main>
   );
 }

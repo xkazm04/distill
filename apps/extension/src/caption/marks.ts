@@ -1,18 +1,20 @@
 // Round 5, card 7 (r5-07): one system for every mark Distill puts on the page. Every feature that marks the page takes
 // its look from here, so the marks belong together:
 //
-// - QUIET marks sit in the text while you read: a claim to check is underlined in the text's own colour (its line's
-//   style says its verdict once checked, never colour alone); a thing to do gets a light wash of the system's
-//   find-in-page colour (Mark), as strong as the page's text allows (washFor).
+// - QUIET marks sit in the text, only while asked for (U-57, below): a claim to check is underlined in the text's own
+//   colour (its line's style says its verdict once checked, never colour alone); a thing to do gets a fainter solid
+//   line in the text's colour (actionLineCss; U-57 replaced the old wash of washFor, kept for the contrast table).
 // - The ACTIVE mark says "here it is": Show me's flash, a tour's current step. Words get the full find-in-page colours
 //   (Mark under MarkText, 19.6:1 in Chromium); a place without exact words (a fact, a contact block, a field) gets the
 //   ring: a MarkText line inside a Mark line, so one of the two stands out on any background (at least 4.4:1).
 // - NOTES (where a link goes, explain this word) share one box in closed shadow roots: NOTE_CSS.
 //
-// Colours are CSS system colours only (Mark, MarkText, Canvas, CanvasText, GrayText, ButtonFace, Highlight): they work
-// on any page, follow forced colours, and carry no colour of Distill's own. The numbers behind "works on any page" are
-// computed by markContrast (light, dark and Dark-page backgrounds: docs/caption.md, "Round 5, r5-07").
+// The marks' colours are CSS system colours or the text's own (Mark, MarkText, currentColor): they work on any page,
+// follow forced colours, and carry no colour of Distill's own. The notes are Distill's own boxes, so (U-59) they wear
+// the brand's card colours, light or dark by the person's setting, and fall back to system colours under forced
+// colours. The numbers behind "works on any page" are computed by markContrast (docs/caption.md, "Round 5, r5-07").
 import { composite, contrastRatio, parseColor, type Rgba } from "@distill/engine";
+import { BRAND_DARK, BRAND_LIGHT } from "@distill/web/ui/theme/brand";
 
 /** The verdicts of a checked claim (r2-02). */
 export type Verdict = "supported" | "disputed" | "mixed" | "notFound";
@@ -45,6 +47,14 @@ export const underlineCss = (name: string, line: string): string =>
 export const washCss = (name: string, pct: number = WASH_MAX): string =>
   `::highlight(${name}) { background-color: color-mix(in srgb, Mark ${Math.round(pct)}%, transparent); }`;
 
+/**
+ * U-57 (D4): a thing to do is underlined, not washed: a solid 2 px line in the text's own colour at 60%, set 4 px off
+ * the words, so it reads as quieter than a claim's line (full ink, its own style) and never covers the text. In the
+ * text's colour, it follows forced colours and Dark page with no colour of Distill's.
+ */
+export const actionLineCss = (name: string): string =>
+  `::highlight(${name}) { text-decoration: underline solid color-mix(in srgb, currentColor 60%, transparent); text-decoration-thickness: 2px; text-underline-offset: 4px; }`;
+
 /** The active mark on words: the system's find-in-page colours. */
 export const activeCss = (...names: string[]): string =>
   `${names.map((n) => `::highlight(${n})`).join(", ")} { background-color: Mark; color: MarkText; }`;
@@ -71,22 +81,43 @@ export function noteTop(below: number, above: number, h: number, floor: number):
   return Math.max(4, Math.min(above - h, floor - h));
 }
 
-/** The one shape of Distill's notes on the page (closed shadow roots, links.ts and explain.ts): a neutral box in the
- *  system's own colours that follows the person's light or dark setting and forced colours. System fonts only:
- *  nothing is loaded. `.title` (bold), `.line` (a line), `.warn`, `.src` (where it came from), one kind of button. */
+/** U-59: the brand colours a note on the page wears (the strip's own card, ink, line, focus and source-chip colours),
+ *  light and dark. From the brand binding itself, so the note and the strip never drift apart. */
+const NOTE_ROLES = ["--card", "--fg", "--muted", "--line", "--focus", "--chip-device"] as const;
+const noteVars = (b: Record<string, string>): string => NOTE_ROLES.map((r) => `${r}: ${b[r]};`).join(" ");
+
+/** The one shape of Distill's notes on the page (closed shadow roots, links.ts and explain.ts), in the Distill look
+ *  (U-59): the brand's card with a 1 px line, radius 10, 14 px text, the source as the strip's chip; light or dark by
+ *  the person's setting, system colours under forced colours. System fonts only: nothing is loaded, nothing goes out.
+ *  `.title` (bold), `.line` (a line), `.warn`, `.src` (where it came from, a chip: data-src as the strip's), one kind
+ *  of button. */
 export const NOTE_CSS = `
 :host { all: initial; }
-.note { box-sizing: border-box; max-width: 320px; padding: 8px 10px; border: 1px solid GrayText; border-radius: 8px;
-  background: Canvas; color: CanvasText; color-scheme: light dark; pointer-events: none;
-  box-shadow: 0 2px 10px color-mix(in srgb, CanvasText 22%, transparent);
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: start; overflow-wrap: anywhere; }
+.note { ${noteVars(BRAND_LIGHT)}
+  box-sizing: border-box; max-width: 320px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--fg); color-scheme: light; pointer-events: none;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--fg) 18%, transparent);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: start; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) { .note { ${noteVars(BRAND_DARK)} color-scheme: dark; } }
 .title { font-weight: 700; font-size: 14px; }
 .line { margin-top: 2px; }
 .warn { font-weight: 600; }
-.src { font-size: 12px; opacity: .8; }
-button { pointer-events: auto; min-height: 28px; padding: 3px 10px; border: 1px solid ButtonBorder; border-radius: 6px;
-  background: ButtonFace; color: ButtonText; font: inherit; cursor: pointer; }
-button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+.src { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--chip-device);
+  background: color-mix(in srgb, currentColor 10%, transparent); }
+.src::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.src[data-src="none"] { color: var(--muted); }
+.src[data-src="none"]::before { border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+button { pointer-events: auto; min-height: 28px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: color-mix(in srgb, var(--fg) 8%, var(--card)); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .note { background: Canvas; color: CanvasText; border-color: CanvasText; box-shadow: none; }
+  .src, .src[data-src="none"] { color: CanvasText; background: none; border: 1px solid CanvasText; }
+  button { background: ButtonFace; color: ButtonText; border-color: ButtonBorder; }
+  button:focus-visible { outline-color: Highlight; }
+}
 `;
 
 // ---- Contrast (pure) ----------------------------------------------------------------------------------------------
@@ -199,4 +230,51 @@ export function washOn(els: readonly Element[]): number {
     pct = Math.min(pct, washFor(bg, text.a < 1 ? composite(text, bg) : text, mark));
   }
   return pct;
+}
+
+// ---- When the quiet marks show (U-57, owner D4) ---------------------------------------------------------------------
+//
+// The page is not decorated by default. The quiet marks are drawn only while the person asks for them: a claim's line
+// while More shows the claims (Check), a thing to do's line while More shows the things to do, both while a tour runs.
+// Show me's active mark is a moment of its own and always shows. One switch, "Keep marks on the page" (Settings, off
+// by default, kept on this device under KEEP_MARKS_KEY), brings back the marks that stay while you read.
+
+/** chrome.storage.local: true keeps the quiet marks on the page while you read. Device only. */
+export const KEEP_MARKS_KEY = "distill:keepMarks";
+
+/** What asks for the quiet marks now. */
+export interface MarksView {
+  /** "Keep marks on the page" is on. */
+  keep: boolean;
+  /** More shows the claims. */
+  claims: boolean;
+  /** More shows the things to do. */
+  actions: boolean;
+  /** A tour runs. */
+  tour: boolean;
+}
+
+const view: MarksView = { keep: false, claims: false, actions: false, tour: false };
+
+/** Whether the quiet marks of `kind` are drawn now. */
+export const marksShown = (kind: "claims" | "actions"): boolean => view.keep || view.tour || view[kind];
+
+/** Changes what asks for the marks; true when anything changed (the caller paints again). */
+export function setMarksView(next: Partial<MarksView>): boolean {
+  let changed = false;
+  for (const k of Object.keys(next) as (keyof MarksView)[]) {
+    const v = next[k];
+    if (typeof v === "boolean" && view[k] !== v) { view[k] = v; changed = true; }
+  }
+  return changed;
+}
+
+/** What asks for the marks now (for the tests). */
+export const marksView = (): Readonly<MarksView> => ({ ...view });
+
+/** Close: nothing asks for the marks any more (the switch stays as kept). */
+export function resetMarksView(): void {
+  view.claims = false;
+  view.actions = false;
+  view.tour = false;
 }

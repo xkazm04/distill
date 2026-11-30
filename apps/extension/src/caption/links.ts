@@ -26,9 +26,9 @@ const PRESS_SLOP = 10;
 const STRIP_ROOM = 64;
 
 // The note sits on any page, light or dark, and the frame's theme roles cannot reach into the page. So it is the one
-// note shape of caption/marks.ts (r5-07, shared with explain.ts): the browser's own system colours (Canvas, CanvasText,
-// ButtonFace ...) with color-scheme: light dark, a neutral, high-contrast box that follows the person's light or dark
-// setting and forced-colours mode, with no colour of Distill's own. System fonts only: nothing is loaded.
+// note shape of caption/marks.ts (r5-07, shared with explain.ts), in the Distill look (U-59): the brand's card colours
+// carried as constants, light or dark by the person's setting, system colours under forced colours. System fonts
+// only: nothing is loaded.
 const NOTE_CSS = `${BASE_NOTE_CSS}
 button { margin-top: 6px; }
 `;

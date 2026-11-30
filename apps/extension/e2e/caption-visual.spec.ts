@@ -120,9 +120,9 @@ for (const scheme of ["light", "dark"] as const) {
 
 /** The cleaned demo pages, the whole window: what a person sees after the click. */
 const PAGES: { name: string; size: "desktop" | "phone"; model?: boolean; why: string }[] = [
-  { name: "caption-claims", size: "desktop", model: true, why: "an article with its claims marked and the gist ready" },
+  { name: "caption-claims", size: "desktop", model: true, why: "an article with its claims found and the gist ready; no mark until asked (U-57)" },
   { name: "caption-claims", size: "phone", model: true, why: "the same at phone width" },
-  { name: "caption-actions", size: "desktop", why: "a village notice with its things to do washed" },
+  { name: "caption-actions", size: "desktop", why: "a village notice with its things to do found; no mark until asked (U-57)" },
   { name: "caption-comfort", size: "desktop", why: "an old small-type company page made easier to read" },
   { name: "caption-shop", size: "desktop", why: "a shop page: product facts, its clutter gone" },
   { name: "caption-shop", size: "phone", why: "the same at phone width" },
