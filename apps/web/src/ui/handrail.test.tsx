@@ -99,7 +99,7 @@ describe("Handrail answers whichever tab is open", () => {
     expect(port.answer("c1")).toEqual({ ok: true, result: {} });
     expect(q("agent-badge")?.textContent).toBe("1 waiting");
     expect(q("agent-waiting")?.textContent).toMatch(/suggested an answer/);
-    expect(tabButton("Fill a form")?.getAttribute("aria-selected")).toBe("true");
+    expect(tabButton("Fill")?.getAttribute("aria-selected")).toBe("true");
 
     await click(tabButton("Agent"));
     expect(q("agent-badge")).toBeNull();
@@ -107,7 +107,7 @@ describe("Handrail answers whichever tab is open", () => {
     expect(q("proposal")?.textContent).toContain("Jméno");
   });
 
-  it("moves the open guide from another tab once the person has opened Fill a form", async () => {
+  it("moves the open guide from another tab once the person has opened Fill", async () => {
     const { port } = await mount("wayfill");
     await settle(() => !!el.querySelector(".wayfill"));
     await click(tabButton("Read"));
@@ -117,7 +117,7 @@ describe("Handrail answers whichever tab is open", () => {
     expect(port.answer("n1")).toMatchObject({ ok: true, result: { stepId: "email", fieldIds: ["email"] } });
   });
 
-  it("says the guide is not open when the person never opened Fill a form", async () => {
+  it("says the guide is not open when the person never opened Fill", async () => {
     const { port } = await mount("focus");
     act(() => port.emit({ id: "n1", type: "wizard.next", payload: {} }));
     await settle(() => !!port.answer("n1"));

@@ -150,6 +150,7 @@ function Page({ route }: { route: WorkRoute }) {
   if (!host) return <Opening route={route} error={error} />;
   return (
     <Workspace host={host} initialTab={route.tab} onTab={setTab} handrail={devHandrailPort()} guideStore={guideStore} guides={guides} homeHref="#/"
+      pasted={route.kind === "page"}
       brand={brandLink()}
       pages={<Pages route={route} />}
       footer={<ThemeSwitch />} />

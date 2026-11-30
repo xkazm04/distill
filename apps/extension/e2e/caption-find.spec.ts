@@ -166,8 +166,8 @@ test("caption find: the side panel's guide marks the same fields required as the
   const panel = await distill.openPanel(tab.id);
   await panel.locator(".workspace").waitFor();
   const strip = panel.getByTestId("view-strip");
-  if (await strip.isVisible()) await strip.getByRole("button", { name: /^Fill a form/ }).click();
-  else await panel.getByRole("tab", { name: /^Fill a form/ }).click();
+  if (await strip.isVisible()) await strip.getByRole("button", { name: /^Fill\b/ }).click();
+  else await panel.getByRole("tab", { name: /^Fill\b/ }).click();
   const step = panel.getByTestId("wf-step");
   await expect(panel.getByTestId("wf-answered")).toHaveText("0 answered");
 

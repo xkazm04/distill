@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import type { Block, PageModel, UserSettingsDoc } from "@distill/engine";
-import { aiAvailable, run } from "../ai";
+import { aiAvailable, run, type WorkPlace } from "../ai";
 import { useAgentActive } from "./agentQueue";
 import { engine } from "./engine";
 import { AiProblem, SourceChip, type AiMeta } from "./chips";
-import { BlocksSkeleton, enter } from "./loading";
+import { BlocksSkeleton, enter, WorkStatus } from "./loading";
 
 type Simplified = Record<string, string>;
 
@@ -62,6 +62,9 @@ interface Props {
   asWritten?: boolean;
   /** Present when the page has a form: Read offers the step-by-step guide at its top instead of a list of fields. */
   onFill?: () => void;
+  /** Present for short pasted text with no form (a letter, a notice): Read offers "What do I have to do?", which opens
+   *  Layout (its deadline, steps and key facts). Shown only where the AI can make that layout. */
+  onWhatToDo?: () => void;
 }
 
 const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: string }[] = [
@@ -70,7 +73,7 @@ const LEVELS: { value: UserSettingsDoc["readingLevel"]; label: string; hint: str
   { value: "original", label: "As written", hint: "The page text with no changes" },
 ];
 
-export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false, onFill }: Props) {
+export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate, asWritten = false, onFill, onWhatToDo }: Props) {
   const [simple, setSimple] = useState<Simplified>({});
   const [meta, setMeta] = useState<AiMeta | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,6 +83,8 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
   /** The model answered in shape with an empty list: every block was already plain enough. A success, not a failure. */
   const [alreadyPlain, setAlreadyPlain] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** Where the simplifying works, once that is certain (the loading line); the chip says where it ran. */
+  const [place, setPlace] = useState<WorkPlace | null>(null);
 
   const level = asWritten ? "original" : settings.readingLevel;
   // Choosing "My agent" (or its connection coming and going) reads the page again with whoever does the work now.
@@ -93,13 +98,14 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
     setError(null);
     setNothing(false);
     setAlreadyPlain(false);
+    setPlace(null);
     if (level === "original" || !canAi || page.blocks.length === 0) return;
     let live = true;
     setBusy(true);
     (async () => {
       try {
         const prompt = await engine.prompts.simplifyBlocks(page, level, settings.readerLang);
-        const r = await run<unknown>("simplifyBlocks", prompt, engine.schemas.simplify, { page });
+        const r = await run<unknown>("simplifyBlocks", prompt, engine.schemas.simplify, { page }, { onPlace: (p) => { if (live) setPlace(p); } });
         if (!live) return;
         const parsed = parseSimplified(r.data, page.blocks);
         setSimple(parsed);
@@ -162,7 +168,6 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
           </>
         )}
         <span className="ws-grow" />
-        {busy && <span role="status" className="muted">Making this easier to read...</span>}
         {meta && <SourceChip meta={meta} />}
         {!asWritten && level !== "original" && !canAi && <span role="status" className="muted">AI is off, so this is the page text as written.</span>}
       </div>
@@ -171,6 +176,11 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
           <p className="ws-cta" data-testid="read-form-cta">
             <span>This page has a form.</span>
             <button type="button" className="btn btn-sm btn-primary" onClick={onFill}>Fill it in step by step</button>
+          </p>
+        )}
+        {onWhatToDo && !asWritten && canAi && (
+          <p className="ws-ask">
+            <button type="button" className="btn btn-sm" onClick={onWhatToDo} data-testid="read-what-to-do">What do I have to do?</button>
           </p>
         )}
         {error !== null && <AiProblem error={error} after="Showing the page as written." onRetry={() => setAttempt((n) => n + 1)} />}
@@ -186,6 +196,8 @@ export function FocusView({ page, settings, onSettings, scrollToBlock, onLocate,
 
         {busy ? (
           <div className="reading">
+            {/* One status line, right above the shape of what is coming (not in the toolbar's far corner). */}
+            <WorkStatus what="Making this easier to read" place={place} />
             <h2 className="page-title">{page.title}</h2>
             <BlocksSkeleton blocks={page.blocks} />
           </div>

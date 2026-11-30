@@ -29,6 +29,8 @@ export const RAIL_WIDTH = 56;
 /** At most this wide (px), the workbench is compact: a top bar, a strip of views, the sidebar in a drawer. The same
  *  number as the container query in styles.css (56.2rem). */
 export const COMPACT_MAX_WIDTH = 899;
+/** Pasted text this short (blocks) with no form reads as a letter or a notice: Read offers "What do I have to do?". */
+export const ASK_MAX_BLOCKS = 12;
 
 const LANGS: [string, string][] = [
   ["en", "English"], ["cs", "Czech"], ["de", "German"], ["es", "Spanish"], ["fr", "French"], ["pl", "Polish"],
@@ -42,8 +44,6 @@ const ICONS: Record<Tab, ReactNode> = {
   handrail: <path d="M5 12h14M12 5l7 7-7 7" />,
 };
 
-/** The views' short names, for the narrow strip. */
-const SHORT: Record<Tab, string> = { focus: "Read", wayfill: "Fill", recast: "Layout", handrail: "Agent" };
 
 interface Props {
   host: PageHost;
@@ -54,7 +54,7 @@ interface Props {
   /** Extension: the page was loaded again (a reload or a navigation in the tab); bump to read it afresh. */
   refreshKey?: number;
   /** Extension: the page changed in place (its content or its address, without a load); bump to re-read it without
-   *  resetting the views. Read refreshes in place; Fill a form keeps its place while the form is the same one. */
+   *  resetting the views. Read refreshes in place; Fill keeps its place while the form is the same one. */
   changeKey?: number;
   /** Where the form guide keeps its place and answers, on this device only (see guideStore.ts). */
   guideStore?: GuideStore;
@@ -72,6 +72,9 @@ interface Props {
   /** The guide library (guides/README.md): the web app fetches it from its own origin, the extension bundles it. The
    *  form guide matches it on this device and uses a matching guide before anything else. */
   guides?: GuideLibrary;
+  /** The page is text the person pasted (web): when it is short and has no form, Read offers "What do I have to do?",
+   *  which opens Layout. */
+  pasted?: boolean;
 }
 
 /** True when a key press belongs to a field the person is typing in. */
@@ -99,7 +102,7 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-export function Workspace({ host, handrail, initialTab = "focus", onTab, refreshKey = 0, changeKey: pageChangeKey = 0, guideStore, onConnectHelper, brand, pages, footer, homeHref, guides }: Props) {
+export function Workspace({ host, handrail, initialTab = "focus", onTab, refreshKey = 0, changeKey: pageChangeKey = 0, guideStore, onConnectHelper, brand, pages, footer, homeHref, guides, pasted = false }: Props) {
   const [tab, setTabState] = useState<Tab>(initialTab);
   const [page, setPage] = useState<PageModel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const [agentClicks, setAgentClicks] = useState(0);
   const changeKey = pageChangeKey + agentClicks;
   const agent = useHandrail(handrail, host, useCallback(() => setAgentClicks((n) => n + 1), []));
-  // Once the person opens "Fill a form" for this page, the guide stays mounted (hidden on other tabs), so its step and
+  // Once the person opens Fill for this page, the guide stays mounted (hidden on other tabs), so its step and
   // answers survive a tab switch and the agent can read and move it from any tab. A new page starts closed again.
   const [wayfillHost, setWayfillHost] = useState<PageHost | null>(null);
   useEffect(() => { if (tab === "wayfill") setWayfillHost(host); }, [tab, host]);
@@ -246,11 +249,11 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const views: { id: Tab; label: string; sub?: string }[] = [
     { id: "focus", label: "Read" },
     {
-      id: "wayfill", label: "Fill a form",
+      id: "wayfill", label: "Fill",
       sub: steps !== null ? (steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "No form on this page") : page && !page.formCount ? "No form on this page" : undefined,
     },
     {
-      id: "recast", label: "New layout",
+      id: "recast", label: "Layout",
       sub: !settings.recastEnabled ? "Switched off" : sections !== null ? `${sections} ${sections === 1 ? "section" : "sections"}` : undefined,
     },
     ...(handrail !== undefined ? [{ id: "handrail" as Tab, label: "Agent", sub: agent.connected ? "Connected" : "Not connected" }] : []),
@@ -309,7 +312,8 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
   const focus = page ? (
     <FocusView page={page} settings={settings} onSettings={changeSettings} scrollToBlock={scrollTo}
       onLocate={pointable ? (id) => locate(id ? { blockId: id } : null) : undefined}
-      onFill={page.formCount && steps !== 0 ? () => pick("wayfill") : undefined} />
+      onFill={page.formCount && steps !== 0 ? () => pick("wayfill") : undefined}
+      onWhatToDo={pasted && !page.formCount && page.blocks.length > 0 && page.blocks.length <= ASK_MAX_BLOCKS && settings.recastEnabled ? () => pick("recast") : undefined} />
   ) : null;
   /** The page as written (no AI run of its own), under the new layout's one notice when its AI call failed. */
   const asWritten = page ? (
@@ -404,7 +408,7 @@ export function Workspace({ host, handrail, initialTab = "focus", onTab, refresh
               <button key={v.id} type="button" className="ws-stripbtn" aria-label={v.label} aria-current={tab === v.id ? "page" : undefined}
                 title={v.sub ? `${v.label}: ${v.sub}` : v.label} onClick={() => pick(v.id)}>
                 <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v.id]}</svg>
-                <span aria-hidden="true">{SHORT[v.id]}</span>
+                <span aria-hidden="true">{v.label}</span>
                 {v.id === "handrail" && waiting > 0 && <span className="ws-stripcount" aria-hidden="true">{waiting}</span>}
               </button>
             ))}
@@ -612,7 +616,7 @@ function Settings({ settings, onChange, onSwitched, keys, children }: {
         </div>
         <label className="choice">
           <input type="checkbox" checked={settings.recastEnabled} onChange={(e) => onChange({ ...settings, recastEnabled: e.target.checked })} />
-          Offer the new layout
+          Offer the Layout view
         </label>
         {children && <div className="ws-footslot">{children}</div>}
         <p className="ws-keys">Keys 1 to {keys} switch views.</p>
