@@ -802,8 +802,12 @@ open its body keeps the height of the tallest part shown so far, so the tab row 
 section kept its data-testid; the e2e helpers `showPart(frame, testid)` and `openMoreAt(frame, testid)` open the part
 that holds a section, and the specs that look inside More call them.
 
-**The first line (r5-03).** `cap-status` keeps the full status text (`status.ts`, unchanged), visually hidden and read
-out (`role=status`): every spec that reads it reads the same words. What the eye reads is `cap-line`
+**The first line (r5-03).** `cap-status` keeps the full status text (`status.ts`, unchanged), visually hidden: every
+spec that reads it reads the same words. U-67: it is no longer what a screen reader hears (`aria-hidden`); the one live
+region, `cap-spoken` (`role=status`, described by "Press O for the original page."), says ONE line built from what the
+eye reads (`lineParts.ts` `spokenStatus`): the sentence, every fact chip's title without its "Open ...", then the
+source chip's words, e.g. "Page cleaned. 6 claims to check. 7 distractions removed. On this device.". O toggles
+Original from anywhere in the strip except while typing in a box. What the eye reads is `cap-line`
 (`frame/FirstLine.tsx`, `frame/lineParts.ts`): a short sentence ("Page cleaned", "Cleaned · in English", "Showing plain
 words", "Cookies rejected · nothing else to remove") plus chips with a number: `7 removed`, `6 claims`, `4 to do`,
 `published 3 years ago` (when updated well after), `cookies rejected`, `paused 1 video`. Each chip is a button that

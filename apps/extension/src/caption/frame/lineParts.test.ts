@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClutterItem } from "@distill/engine";
 import type { CleanReport } from "../../messages";
-import { chips, fit, sentence, type LineInput } from "./lineParts";
+import { chips, fit, sentence, spokenStatus, type LineInput } from "./lineParts";
 
 const item = (id: string, kind: ClutterItem["kind"] = "ad"): ClutterItem => ({ id, kind, label: `${kind} ${id}` } as ClutterItem);
 const report = (over: Partial<CleanReport> = {}): CleanReport => ({
@@ -61,6 +61,26 @@ describe("chips", () => {
   });
   it("has no chips while cleaning or after a problem", () => {
     expect(chips(input({ report: null }))).toEqual([]);
+  });
+});
+
+describe("spokenStatus (U-67)", () => {
+  const say = (over: Partial<LineInput>, source?: string) => { const i = input(over); return spokenStatus(sentence(i), chips(i), source); };
+  it("is one line from what the eye reads: the sentence, every fact (without Open ...), then where the AI ran", () => {
+    expect(say({ report: report({ restored: ["1"], consent: "rejected", calm: { media: 1, motion: 0 } }), claims: 6, actions: 1 }, "On this device"))
+      .toBe("Page cleaned. 1 thing this page asks of you. 6 claims to check. 2 distractions removed, 1 shown again. "
+        + "The cookie banner's own reject button was pressed for you. 1 video paused. On this device.");
+    expect(say({ report: report({ lang: "cs" }), translate: { phase: "done", from: "cs", to: "en", showingSource: false } }, "In the cloud"))
+      .toBe("Cleaned · in English. 3 distractions removed. In the cloud.");
+  });
+  it("never says Open, and ends each piece once", () => {
+    const s = say({ claims: 2, actions: 3 }, "No AI used");
+    expect(s).not.toMatch(/Open /);
+    expect(s).not.toMatch(/\.\./);
+  });
+  it("while cleaning or after a problem: the sentence alone", () => {
+    expect(say({ report: null })).toBe("Cleaning the page...");
+    expect(say({ report: null, problem: "The page did not answer." })).toBe("The page did not answer.");
   });
 });
 

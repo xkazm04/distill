@@ -1,6 +1,6 @@
-// Round 5, r5-03: the first line the eye reads, a short sentence plus chips (firstLine.ts). The full status text stays
-// in the status element (cap-status: visually hidden, read out, and what the e2e specs read), so nothing is lost; the
-// visible line carries the same text in its title. U-50: one chip at most (none on a phone, U-60); the rest fold into
+// Round 5, r5-03: the first line the eye reads, a short sentence plus chips (lineParts.ts). A screen reader hears the
+// same line as one sentence (U-67: cap-spoken, spokenStatus); the full status text stays in cap-status (unseen, not read
+// out, what the e2e specs read), and the visible line carries it in its title. U-50: one chip at most (none on a phone, U-60); the rest fold into
 // one "+n more" chip, measured, never cut. U-64: a failed run's sentence has the kit's alert icon before it.
 import { useLayoutEffect, useRef, useState } from "react";
 import "./more.css";

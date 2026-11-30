@@ -1,6 +1,7 @@
 // Round 5, r5-03: the strip's first line as a short sentence plus small chips. The sentence says the most important
-// thing ("Cleaned · in English"); every other fact is a chip with a number that opens More on its part. The full status
-// text (status.ts) stays in the status element for screen readers and the e2e specs; this is what the eye reads.
+// thing ("Cleaned · in English"); every other fact is a chip with a number that opens More on its part. This is what
+// the eye reads, and (U-67, spokenStatus) what a screen reader hears, as one line. The full status text (status.ts)
+// stays in the unseen cap-status element for the line's title and the e2e specs, no longer read out.
 // Pure: tested in lineParts.test.ts.
 import { bylineAgo, bylineDay, type Byline } from "@distill/engine";
 import type { CleanReport } from "../../messages";
@@ -90,6 +91,18 @@ function dateChip(b: Byline | null, now: Date): FactChip | null {
   const u = bylineDay(b.updated);
   if (p === undefined || u === undefined || u - p <= 7) return null;
   return { id: "date", text: `published ${bylineAgo(p, now)}`, part: "page", section: "cap-byline", title: `Published ${bylineAgo(p, now)}, updated ${bylineAgo(u, now)}. Open This page.` };
+}
+
+/**
+ * U-67 (EF-27): the strip's status as ONE line for a screen reader, built from what the eye reads: the sentence, every
+ * fact chip (its title, less the "Open ..." that only a button needs; the folded ones too, which the eye reaches through
+ * "+n more"), then where the AI ran (the source chip's words). "Page cleaned. 6 claims to check. 7 distractions
+ * removed. On this device."
+ */
+export function spokenStatus(s: Sentence, facts: readonly FactChip[], source?: string): string {
+  const end = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`);
+  const parts = [s.long, ...facts.map((c) => c.title.replace(/\s*Open [^.]+\.$/, "")), source ?? ""];
+  return parts.map((p) => p.trim()).filter(Boolean).map(end).join(" ");
 }
 
 /** Widths measured in the strip (px). */

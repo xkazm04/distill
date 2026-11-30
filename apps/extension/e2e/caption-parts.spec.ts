@@ -207,12 +207,23 @@ test("more in parts: proper tabs - arrows, Home and End move and focus; More alw
 
 // ---- r5-03 ----------------------------------------------------------------------------------------------------------
 
-test("first line: a sentence plus ONE chip and +n more (U-50); each chip opens its own section of More (U-65); the full text stays for screen readers", async ({ distill }) => {
+test("first line: a sentence plus ONE chip and +n more (U-50); each chip opens its own section of More (U-65); a screen reader hears ONE line built from them (U-67)", async ({ distill }) => {
   const { page, frame } = await open(distill, "caption-parts", { width: 1440, height: 900 });
   await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
   const status = (await frame.getByTestId("cap-status").textContent()) ?? "";
-  await expect(frame.getByTestId("cap-status")).toHaveAttribute("role", "status");
   await expect(frame.getByTestId("cap-line")).toHaveAttribute("title", status);
+  // U-67 (EF-27): the live region is one line in the words the eye reads: the sentence, every fact (the folded ones
+  // too), then where the AI ran. The full status text is not read out a second time.
+  const spoken = frame.getByTestId("cap-spoken");
+  await expect(spoken).toHaveAttribute("role", "status");
+  await expect(frame.getByTestId("cap-status")).not.toHaveAttribute("role", /./);
+  await expect(frame.getByTestId("cap-status")).toHaveAttribute("aria-hidden", "true");
+  await expect(frame.getByRole("status")).toHaveCount(1);
+  const source = (await frame.getByTestId("cap-chip").locator(".chip-t").textContent()) ?? "";
+  await expect(spoken).toHaveText(new RegExp(`^Page cleaned\\. 6 claims to check\\. Published 3 years ago, updated [^.]+ ago\\. 7 distractions removed\\. `
+    + `The cookie banner's own reject button was pressed for you\\. 1 video paused\\. ${source}\\.$`));
+  expect(await spoken.textContent()).not.toContain("Open ");
+  await expect(spoken).toHaveAccessibleDescription("Press O for the original page.");
   await expect(frame.getByTestId("cap-sentence")).toHaveText("Page cleaned");
   // U-50: the most useful fact as the one chip (claims before the date and removed); the rest fold into "+n more".
   const facts = frame.getByTestId("cap-fact");
