@@ -27,3 +27,4 @@ apps/extension/release/
 
 # Linked registry skills are machine state (declared in .ai/manifest.yaml `skills:`)
 /.claude/skills/tiger
+docs/demo/out/

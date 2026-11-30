@@ -1,0 +1,114 @@
+{
+  "title": "Distill - only what matters, on your device first",
+  "question": "What does this ask of me, and by when?",
+  "target_seconds": 170,
+  "words_per_second": 2.5,
+  "breath_ms": 700,
+  "voice": { "voice_id": "cjVigY5qzO86Huf0OWal", "model_id": "eleven_multilingual_v2", "stability": 0.35, "similarity_boost": 0.75, "style": 0.45, "speed": 1.0 },
+  "beats": [
+    {
+      "id": "01-hook",
+      "scene": "Quick cuts, 2 s each: the photographed Czech letter, the Czech parking permit form, the Czech newsletter.",
+      "url": "letter photo; https://distill-hybrid-ai.web.app/demo/guided-form.html; https://distill-hybrid-ai.web.app/demo/caption-translate.html",
+      "actions": "No clicks. Just show the three foreign documents.",
+      "settle_ms": 6000,
+      "line": "You've just moved to Czechia. A letter from the town hall, a parking permit form, the village newsletter. All in Czech. What do they ask of you, and by when?"
+    },
+    {
+      "id": "02-intro",
+      "scene": "Distill Home on the hosted site.",
+      "url": "https://distill-hybrid-ai.web.app/",
+      "actions": "Hold on the hero; slow move of the cursor to the start card.",
+      "settle_ms": 3000,
+      "line": "This is Distill. It turns any page, form or letter into only what matters. And it runs Gemini Nano on your own device first, through Firebase AI Logic hybrid inference."
+    },
+    {
+      "id": "03-page",
+      "scene": "Extension on the Czech newsletter.",
+      "url": "https://distill-hybrid-ai.web.app/demo/caption-translate.html",
+      "actions": "Click the Distill toolbar icon. The page cleans and translates in place. Point at the source chip: On this device.",
+      "settle_ms": 6000,
+      "line": "Start with the newsletter. One click, and the clutter is gone and the page reads in English, translated right here on the laptop. The chip says where it ran: on this device."
+    },
+    {
+      "id": "04-original",
+      "scene": "Same page.",
+      "url": "",
+      "actions": "Click Original (or press O): the untouched Czech page returns. Click back to Distill.",
+      "settle_ms": 3500,
+      "line": "Nothing is lost. One control always brings back the untouched original."
+    },
+    {
+      "id": "05-form",
+      "scene": "Extension on the Czech parking permit form.",
+      "url": "https://distill-hybrid-ai.web.app/demo/guided-form.html",
+      "actions": "Start Distill. The strip offers Guide me in English. Hover it.",
+      "settle_ms": 3000,
+      "line": "Now the parking permit form. Distill offers one next step: Guide me in English."
+    },
+    {
+      "id": "06-wizard",
+      "scene": "Side panel Fill, beside the Czech form.",
+      "url": "",
+      "actions": "Click Guide me in English. Answer two steps (name, address); each answer appears in the Czech field on the page. Click Next.",
+      "settle_ms": 9000,
+      "line": "The side panel asks one plain question at a time, and types each answer into the real Czech field. Your answers stay on this device. Anything sent to the cloud carries the form's structure, never what you typed."
+    },
+    {
+      "id": "07-guide",
+      "scene": "Side panel, the guide line at the top.",
+      "url": "",
+      "actions": "Point at the guide notice; it says draft.",
+      "settle_ms": 3500,
+      "line": "These steps come from a ready guide. It's still a draft, because only a named person who checks it against the official instructions can mark it reviewed. Never an AI."
+    },
+    {
+      "id": "08-check",
+      "scene": "Extension on the English news story.",
+      "url": "https://distill-hybrid-ai.web.app/demo/caption-claims.html",
+      "actions": "Start Distill, open More, Check tab. Click Check facts (the consent), then Check on one claim. Show the verdict, its sources and the In the cloud chip.",
+      "settle_ms": 9000,
+      "line": "Some answers need the web. On a news story, Distill lists the claims worth checking. It asks before any sentence leaves the page, then checks it in the cloud with Google Search, shows the sources, and says it ran in the cloud."
+    },
+    {
+      "id": "09-letter",
+      "scene": "Web app, Photo of a letter.",
+      "url": "https://distill-hybrid-ai.web.app/",
+      "actions": "Home, Photo of a letter, choose the letter photo. The result: summary, Deadline, Amount due, What to do, and the On this device chip.",
+      "settle_ms": 8000,
+      "line": "Now the letter. Take a photo, and Gemini Nano reads the image on the device: who sent it, the deadline, the amount due, and what to do."
+    },
+    {
+      "id": "10-ask",
+      "scene": "Same letter result.",
+      "url": "",
+      "actions": "Type in Ask about this letter: How can I pay? The answer streams in.",
+      "settle_ms": 7000,
+      "line": "Ask a follow-up, and the answer streams in, still on the device. If this computer can't read photos locally, Distill asks before the photo goes to the cloud."
+    },
+    {
+      "id": "11-layout",
+      "scene": "Web app, the pricing demo, Layout view.",
+      "url": "https://distill-hybrid-ai.web.app/",
+      "actions": "Open the pricing example, switch to Layout. Show the cards and the N left out count.",
+      "settle_ms": 7000,
+      "line": "Long pages can become a fresh layout, built only from a closed set of components. Model output is untrusted: it passes one validation door, and anything unknown is dropped and counted on screen."
+    },
+    {
+      "id": "12-stack",
+      "scene": "Web app sidebar, Where results are made opened.",
+      "url": "",
+      "actions": "Open Where results are made: model state, App Check line. Hold.",
+      "settle_ms": 5000,
+      "line": "Under the hood: the SDK downloads the on-device model, App Check guards every call, Remote Config steers the models live, and Firestore keeps shared guides, never your answers."
+    },
+    {
+      "id": "13-close",
+      "scene": "Back to Home, then the URL and the repo on an end card.",
+      "url": "https://distill-hybrid-ai.web.app/",
+      "actions": "Hold on Home; end card with distill-hybrid-ai.web.app and the GitHub repo.",
+      "settle_ms": 4000,
+      "line": "So, what does it ask of you, and by when? Distill tells you, on your own device first. Thanks for watching."
+    }
+  ]
+}
