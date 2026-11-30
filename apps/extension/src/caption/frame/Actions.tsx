@@ -9,7 +9,7 @@ import { ActionRow, CopyButton, Note, ReachLink, Rows, Section, ShowMe, Sub, use
 import { send } from "./send";
 import "./actions.css";
 
-const FOUND_BY = "Found by patterns on this device, no AI. Highlighted on the page while this list shows.";
+const FOUND_BY = "Found by patterns on this device, no AI. Underlined on the page while this list shows.";
 /** r4-01, U-53: why Show me opens the original, as the short label's title. */
 export const HIDDEN_WORDS = "In a part Distill hid. Show me opens the original there.";
 
