@@ -60,6 +60,8 @@ function host(note: typeof NOTE | null, failWith?: string) {
 describe("Wayfill on a print-only PDF", () => {
   it("shows the host's note above the steps, and keeps it on every step", async () => {
     await render(<Wayfill host={host(NOTE)} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    // The steps load asynchronously; under a loaded machine six ticks are not always enough, so wait for the note itself.
+    await vi.waitFor(() => expect(q("form-note")).not.toBeNull(), { timeout: 5000 });
     expect(q("form-note")?.textContent).toContain(NOTE.title);
     expect(q("form-note")?.textContent).toContain("Check every answer on the page itself.");
     await act(async () => { button("Skip")?.click(); });
@@ -68,11 +70,13 @@ describe("Wayfill on a print-only PDF", () => {
 
   it("shows no note for a form whose host has none", async () => {
     await render(<Wayfill host={host(null)} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    await vi.waitFor(() => expect(button("Skip")).toBeDefined(), { timeout: 5000 }); // steps are on screen, so no note is a real answer
     expect(q("form-note")).toBeNull();
   });
 
   it("an answer the host could not write says the host's reason, by the field's label", async () => {
     await render(<Wayfill host={host(NOTE, TOO_LONG)} settings={settings} model={model as never} onShowOriginal={() => undefined} />);
+    await vi.waitFor(() => expect(el.querySelector("input[type=text], textarea")).not.toBeNull(), { timeout: 5000 });
     const input = el.querySelector("input[type=text], textarea") as HTMLInputElement;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -80,7 +84,7 @@ describe("Wayfill on a print-only PDF", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { button("Next")?.click(); });
-    for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await vi.waitFor(() => expect(q("write-problem")).not.toBeNull(), { timeout: 5000 });
     expect(q("write-problem")?.textContent).toContain(`Could not fill in "Jméno a příjmení": ${TOO_LONG}`);
   });
 
