@@ -93,14 +93,16 @@ test("more in parts: each section in its part, only parts with something, opens 
   await expect(frame.getByTestId("cap-part-check").getByTestId("cap-checks")).toBeVisible();
   // The other parts are there, hidden until their tab is chosen; each holds its own sections.
   for (const [part, ids] of Object.entries({
-    page: ["cap-gist", "cap-byline"], settings: ["cap-comfort-section", "cap-consent-section", "cap-calm", "cap-terms-section", "cap-dark-section"],
-    removed: ["cap-removed", "cap-close", "cap-model"],
+    page: ["cap-gist", "cap-byline"],
+    changes: ["cap-removed", "cap-comfort-section", "cap-consent-section", "cap-calm", "cap-terms-section", "cap-dark-section"],
   })) {
     for (const id of ids) await expect(frame.getByTestId(`cap-part-${part}`).getByTestId(id)).toBeAttached();
     await expect(frame.getByTestId(`cap-part-${part}`)).toBeHidden();
   }
-  // An article: Do holds only its tours (no form, no contacts, nothing asked of the reader).
-  await expect.poll(() => tabs(frame)).toEqual(["page", "do", "check", "settings", "removed"]);
+  // U-51: More's footer, the same on every tab: the model line, Open side panel, Close Distill.
+  for (const id of ["cap-model", "cap-open-panel", "cap-close"]) await expect(frame.getByTestId("cap-more-foot").getByTestId(id)).toBeVisible();
+  // An article: To do holds only its tours (no form, no contacts, nothing asked of the reader). U-51 (owner D2): four tabs.
+  await expect.poll(() => tabs(frame)).toEqual(["page", "do", "check", "changes"]);
   await expect(frame.getByTestId("cap-part-do").getByTestId("cap-tours")).toBeAttached();
   await expect(frame.getByTestId("cap-part-do").locator("section")).toHaveCount(1);
   await shot(page, "r5-02-demo-check");
@@ -108,10 +110,32 @@ test("more in parts: each section in its part, only parts with something, opens 
   await expect(frame.getByTestId("cap-gist")).toBeVisible();
   await expect(frame.getByTestId("cap-claims")).toBeHidden();
   await shot(page, "r5-02-demo-page");
-  await frame.getByTestId("cap-tab-removed").click();
+  await frame.getByTestId("cap-tab-changes").click();
   await expect(frame.getByTestId("cap-removed-item").first()).toBeVisible();
   await expect(frame.getByTestId("cap-close")).toBeVisible();
   await shot(page, "r5-02-demo-removed");
+});
+
+test("more: ONE body height on every tab, scrolling inside; the tab row and the footer never move (U-51)", async ({ distill }) => {
+  const { page, frame } = await open(distill, "caption-parts");
+  await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
+  await frame.getByTestId("cap-more-btn").click();
+  await settled(page);
+  const boxes = async () => {
+    const tabsBox = await frame.getByTestId("cap-tabs").boundingBox();
+    const body = await frame.getByTestId("cap-more-body").boundingBox();
+    const foot = await frame.getByTestId("cap-more-foot").boundingBox();
+    return { tabs: Math.round(tabsBox?.y ?? -1), body: Math.round(body?.height ?? -1), foot: Math.round(foot?.y ?? -1), host: await hostHeight(page) };
+  };
+  const first = await boxes();
+  expect(first.body).toBeGreaterThan(80);
+  expect(first.body).toBeLessThanOrEqual(360);
+  expect(first.host).toBeLessThanOrEqual(Math.round(900 * 0.45) + 1);
+  for (const t of await tabs(frame)) {
+    await frame.getByTestId(`cap-tab-${t}`).click();
+    await settled(page);
+    expect(await boxes(), `tab ${t}`).toEqual(first);
+  }
 });
 
 test("more in parts: a form that asks things of the reader opens on Do; a page with neither opens on This page", async ({ distill }) => {
@@ -143,20 +167,20 @@ test("more in parts: proper tabs - arrows, Home and End move and focus; More alw
   await expect(frame.locator(`#${panelId}`)).toHaveAttribute("aria-labelledby", (await tab.getAttribute("id")) ?? "");
   await tab.focus();
   await page.keyboard.press("End");
-  await expect(frame.getByTestId("cap-tab-removed")).toHaveAttribute("aria-selected", "true");
-  await expect(frame.getByTestId("cap-tab-removed")).toBeFocused();
+  await expect(frame.getByTestId("cap-tab-changes")).toHaveAttribute("aria-selected", "true");
+  await expect(frame.getByTestId("cap-tab-changes")).toBeFocused();
   await page.keyboard.press("ArrowRight"); // wraps
   await expect(frame.getByTestId("cap-tab-page")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowLeft");
-  await expect(frame.getByTestId("cap-tab-removed")).toBeFocused();
+  await expect(frame.getByTestId("cap-tab-changes")).toBeFocused();
   await page.keyboard.press("Home");
   await expect(frame.getByTestId("cap-tab-page")).toBeFocused();
   expect(first).toBe("check");
 
-  // U-04 (owner D3): the person chooses Settings for now; nothing is kept. Every demo page shares one origin, and a
+  // U-04 (owner D3): the person chooses Changes for now; nothing is kept. Every demo page shares one origin, and a
   // remembered part made each later page open there instead of on its own best part.
   await settled(page); // the part just shown may have grown the strip
-  await frame.getByTestId("cap-tab-settings").click();
+  await frame.getByTestId("cap-tab-changes").click();
   await expect(frame.getByTestId("cap-comfort-section")).toBeVisible();
   // Shut and opened again: the page's best part, Check.
   await frame.getByTestId("cap-more-btn").click();
@@ -174,38 +198,39 @@ test("more in parts: proper tabs - arrows, Home and End move and focus; More alw
 
 // ---- r5-03 ----------------------------------------------------------------------------------------------------------
 
-test("first line: a sentence plus chips, each chip opens More on its part; the full text stays for screen readers", async ({ distill }) => {
+test("first line: a sentence plus ONE chip and +n more (U-50); each chip opens its own section of More (U-65); the full text stays for screen readers", async ({ distill }) => {
   const { page, frame } = await open(distill, "caption-parts", { width: 1440, height: 900 });
   await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
   const status = (await frame.getByTestId("cap-status").textContent()) ?? "";
   await expect(frame.getByTestId("cap-status")).toHaveAttribute("role", "status");
   await expect(frame.getByTestId("cap-line")).toHaveAttribute("title", status);
   await expect(frame.getByTestId("cap-sentence")).toHaveText("Page cleaned");
-  // Every fact as a chip, in order; on the 992 px strip with Plain, More and Original the last ones fold into "+n".
+  // U-50: the most useful fact as the one chip (claims before the date and removed); the rest fold into "+n more".
   const facts = frame.getByTestId("cap-fact");
-  const all = ["7 removed", "6 claims", "published 3 years ago", "cookies rejected", "paused 1 video"];
+  const all = ["6 claims", "published 3 years ago", "7 removed", "cookies rejected", "paused 1 video"];
   await expect(frame.getByTestId("cap-fact-more")).toBeVisible();
   const shown = await facts.allTextContents();
   const folded = ((await frame.getByTestId("cap-fact-more").getAttribute("title")) ?? "").split(", ");
   expect([...shown, ...folded]).toEqual(all);
-  expect(shown.length).toBeGreaterThanOrEqual(2);
-  await expect(frame.getByTestId("cap-fact-more")).toHaveText(`+${folded.length}`);
+  expect(shown).toEqual(["6 claims"]);
+  await expect(frame.getByTestId("cap-fact-more")).toHaveText(`+${folded.length} more`);
   // The AI chip stays where it was, after the line.
   await expect(frame.getByTestId("cap-chip")).toBeVisible();
   expect(await lineUncut(frame)).toMatchObject({ ok: true });
   await shot(page, "r5-03-demo-1440");
 
-  // Each chip opens More on its part; "+n" opens it on the first folded chip's part.
-  const WHERE: Record<string, [string, string]> = { removed: ["removed", "cap-removed"], claims: ["check", "cap-claims"], date: ["page", "cap-byline"],
-    cookies: ["settings", "cap-consent-section"], videos: ["settings", "cap-calm"] };
+  // Each chip opens More on its part and its section (U-65: washed a moment); "+n more" on the first folded chip's.
+  const WHERE: Record<string, [string, string]> = { removed: ["changes", "cap-removed"], claims: ["check", "cap-claims"], date: ["page", "cap-byline"],
+    cookies: ["changes", "cap-consent-section"], videos: ["changes", "cap-calm"] };
   const ids = await facts.evaluateAll((els) => els.map((e) => e.getAttribute("data-fact") ?? ""));
-  const firstFolded = ["removed", "claims", "date", "cookies", "videos"][ids.length] ?? "";
+  const firstFolded = ["claims", "date", "removed", "cookies", "videos"][ids.length] ?? "";
   for (const fact of [...ids, "+n"]) {
     const [part, section] = WHERE[fact === "+n" ? firstFolded : fact] ?? ["", ""];
     await (fact === "+n" ? frame.getByTestId("cap-fact-more") : frame.locator(`[data-testid=cap-fact][data-fact=${fact}]`)).click();
     await expect(frame.getByTestId("cap-more"), `chip ${fact}`).toBeVisible();
     await expect(frame.getByTestId(`cap-tab-${part}`), `chip ${fact}`).toHaveAttribute("aria-selected", "true");
     await expect(frame.getByTestId(section)).toBeVisible();
+    await expect(frame.getByTestId(section), `chip ${fact}: its section washed`).toHaveClass(/k-flash/);
     await page.keyboard.press("Escape");
     await expect(frame.getByTestId("cap-more")).toHaveCount(0);
     await settled(page); // the frame back to one row before the next chip is clicked
@@ -227,9 +252,12 @@ test("first line: chips that do not fit fold into +n, the sentence shortens firs
   const at = (w: number) => seen.find((s) => s.width === w);
   expect(at(1440)?.sentence).toBe("Page cleaned");
   expect(at(320)?.sentence).toBe("Cleaned");
-  // Narrow: some chips folded into one "+n" chip, which opens More.
-  const narrow = at(320)?.chips ?? [];
-  expect(narrow.some((c) => /^\+\d$/.test(c ?? ""))).toBe(true);
+  // U-50: a wide strip shows one chip and "+n more"; U-60: a phone shows no chip, and "+n more" only where it fits whole
+  // beside the short sentence (else the facts are counted on More's tabs). It opens More.
+  expect((at(1024)?.chips ?? []).filter((c) => !/^\+\d more$/.test(c ?? ""))).toHaveLength(1);
+  expect((at(1024)?.chips ?? []).some((c) => /^\+\d more$/.test(c ?? ""))).toBe(true);
+  expect((at(320)?.chips ?? []).every((c) => /^\+\d more$/.test(c ?? ""))).toBe(true);
+  await page.setViewportSize({ width: 1024, height: 844 });
   await frame.getByTestId("cap-fact-more").click();
   await expect(frame.getByTestId("cap-more")).toBeVisible();
 });
@@ -246,29 +274,40 @@ async function touchDrag(cdp: CDPSession, x: number, from: number, to: number) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test("phone: More is a bottom sheet - half, full by button and by finger, closed by dragging down; 44 px targets", async ({ distill }) => {
+test("phone: one 56 px row (U-60); More is a bottom sheet - two thirds, full by the grip and by finger, closed by dragging down; 44 px targets (U-61)", async ({ distill }) => {
   const view = { width: 390, height: 844 };
   const { page, frame } = await open(distill, "caption-parts", view);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await expect(frame.getByTestId("cap-status")).toContainText("claims to check", { timeout: 15_000 });
-  // The row keeps More and Original; Translate, Plain, the form check and video skip live in the sheet.
+  // U-60: one row: the mark, the sentence, the source chip, More and Original; no fact chip (they are in "+n more").
   await expect(frame.getByTestId("cap-row").getByRole("button", { name: /^(More|Original)/ })).toHaveCount(2);
   await expect(frame.getByTestId("cap-row").getByTestId("cap-plain")).toHaveCount(0);
+  await expect(frame.getByTestId("cap-fact")).toHaveCount(0);
+  expect(Math.round((await frame.getByTestId("cap-row").boundingBox())?.height ?? 0)).toBeLessThanOrEqual(57);
   expect(await smallTargets(frame), "the row at 390 px").toEqual([]);
   expect((await lineUncut(frame)).why).toBe("");
   await shot(page, "r5-08-demo-row", true);
 
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "half");
-  await expect.poll(() => hostHeight(page)).toBe(Math.round(view.height * 0.5));
+  await expect.poll(() => hostHeight(page)).toBe(Math.round(view.height * 0.66));
   await expect(frame.getByTestId("cap-sheet-grip")).toBeVisible();
-  await expect(frame.getByTestId("cap-sheet-acts").getByTestId("cap-plain")).toBeVisible();
-  expect(await smallTargets(frame), "the half sheet").toEqual([]);
+  // U-61: the sheet's chrome is the grip, Original and a 44 px close icon; the strip's own row hides meanwhile.
+  await expect(frame.getByTestId("cap-sheet-bar").getByTestId("cap-original")).toBeVisible();
+  await expect(frame.getByTestId("cap-row")).toBeHidden();
+  await expect(frame.getByTestId("cap-sheet-close")).toHaveAccessibleName("Close More");
+  // Plain is a switch in This page (U-50), not a button of the row or of the sheet's bar.
+  await expect(frame.getByTestId("cap-part-page").getByTestId("cap-plain")).toBeAttached();
+  expect(await smallTargets(frame), "the sheet").toEqual([]);
+  // At least 55% of the sheet is content (the body), not chrome.
+  const sheetH = await hostHeight(page);
+  const bodyH = (await frame.getByTestId("cap-more-body").boundingBox())?.height ?? 0;
+  expect(bodyH / sheetH, `body ${bodyH} of ${sheetH}`).toBeGreaterThanOrEqual(0.55);
   await shot(page, "r5-08-demo-half", true);
 
-  // Keyboard: the size button makes it full, the grip answers ArrowDown.
-  await frame.getByTestId("cap-sheet-size").click();
+  // Keyboard: the grip makes it full (a press), and answers ArrowDown.
+  await frame.getByTestId("cap-sheet-grip").click();
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "full");
   await expect.poll(() => hostHeight(page)).toBe(Math.round(view.height * 0.92));
   expect(await smallTargets(frame), "the full sheet").toEqual([]);
@@ -299,6 +338,7 @@ test("phone: More is a bottom sheet - half, full by button and by finger, closed
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "half");
   await frame.getByTestId("cap-sheet-close").click();
   await expect(frame.getByTestId("cap-more")).toHaveCount(0);
+  await expect(frame.getByTestId("cap-row")).toBeVisible();
   await expect(frame.getByTestId("cap-more-btn")).toBeFocused();
 });
 
@@ -312,7 +352,7 @@ test("phone: reduced motion - the sheet changes size without easing; desktop kee
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "half");
   await expect.poll(() => tab.page.evaluate(() => (document.querySelector("distill-caption") as HTMLElement).style.transition)).toBe("none");
-  await frame.getByTestId("cap-sheet-size").click();
+  await frame.getByTestId("cap-sheet-grip").click();
   // No easing: the full height at once.
   await expect.poll(() => hostHeight(tab.page), { timeout: 300 }).toBe(Math.round(844 * 0.92));
 

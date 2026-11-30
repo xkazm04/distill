@@ -104,7 +104,7 @@ export function GistSection(props: { report: CleanReport; gist: GistState }) {
         ))}
       </Rows>
       <Note testid="cap-gist-where">
-        {gist.source ? `${WHERE[gist.source]}. ` : ""}Each point comes from a sentence of the article.
+        {gist.source ? `${WHERE[gist.source]}.` : ""}
         {gist.dropped > 0 && ` ${gist.dropped === 1 ? "1 point was" : `${gist.dropped} points were`} left out: not found in the article.`}
       </Note>
     </Section>

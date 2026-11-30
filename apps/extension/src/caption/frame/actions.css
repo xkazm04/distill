@@ -1,4 +1,15 @@
-/* Round 3, r3-09 What this page asks of you: the list in More, on the kit's rows (kit.css). Theme roles only. */
+/* Round 3, r3-09 What this page asks of you: the list in More, on the kit's rows (kit.css). Theme roles only.
+   U-51: no scroll box of its own: More's body scrolls. */
 .more-part > .actions { grid-column: 1 / -1; }
-.actions-list { max-height: 240px; overflow: auto; }
 .action-text { font-weight: 600; }
+/* U-56 (EF-14): To do's rows (the things to do, the contacts) put their actions in three fixed columns, in one order:
+   the primary (Call, Write, Open), Show me, Copy. A row without one keeps its column empty, so the buttons line up. */
+.acts-cols > .k-row > .k-acts { display: grid; grid-template-columns: 64px 88px 72px; justify-items: start; gap: var(--k-sp-2); }
+.acts-cols .act-main { grid-column: 1; }
+.acts-cols .act-show { grid-column: 2; }
+.acts-cols .act-copy { grid-column: 3; }
+.acts-cols .act-main:empty { display: none; }
+.k-hidden { font-style: italic; }
+@media (max-width: 560px) {
+  .acts-cols > .k-row > .k-acts { grid-template-columns: 64px 88px 72px; }
+}

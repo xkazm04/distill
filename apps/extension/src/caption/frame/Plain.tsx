@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parsePlain, prompts, schemas, type FactKind, type InferenceSource } from "@distill/engine";
 import { isCaptionMoreText, type CleanReport, type TextBlock } from "../../messages";
+import { Switch } from "./kit";
 import { canRunTask, runTask, type TaskCall } from "./runTask";
 import { send, tabId } from "./send";
 import { langName } from "./status";
@@ -291,19 +292,25 @@ export function plainChip(chip: Chip, state: PlainState, translateSource?: Infer
 
 /** The strip's Plain / As written control. Not offered while no model can run, nor while Translate is still to come
  *  on a page it will translate (Plain rewrites the page as it shows, and the translation would change that). */
-export function PlainRow(props: { report: CleanReport; plain: Plain; translate: Translate }) {
+/** Whether Plain is offered now: a model can answer, and a page that wants a translation has it (or kept its words). */
+export function plainOffered(report: CleanReport, plain: Plain, translate: Translate): boolean {
+  const t = translate.state;
+  if (!plain.state.available) return false;
+  return !(wantsTranslation(report) && (t.phase === "idle" || t.phase === "translating"));
+}
+
+/** U-50 (EO-5, EF-2): Plain is a switch in More, This page ("Plain words"), not a button of the first line. On: the
+ *  plain words show; off: the words as the page wrote them. */
+export function PlainSwitch(props: { report: CleanReport; plain: Plain; translate: Translate }) {
   const { state, toggle } = props.plain;
   const t = props.translate.state;
-  if (!state.available) return null;
-  if (wantsTranslation(props.report) && (t.phase === "idle" || t.phase === "translating")) return null;
+  if (!plainOffered(props.report, props.plain, props.translate)) return null;
   const on = state.phase === "on";
   const working = state.phase === "working";
   const lang = langName(t.phase === "done" && !t.showingSource ? t.to ?? readerLang() : primary(props.report.lang));
   return (
-    <button type="button" className="btn" data-testid="cap-plain" aria-busy={working || undefined} disabled={working}
-      title={on ? "Show the words as the page wrote them" : `Rewrite the main text in short, plain sentences (${lang}). Numbers, dates, amounts and names stay as written.`}
-      onClick={() => void toggle()}>
-      {working ? "Plain..." : on ? "As written" : "Plain"}
-    </button>
+    <Switch checked={on || working} disabled={working} testid="cap-plain" onChange={() => void toggle()}
+      label={working ? "Plain words..." : "Plain words"} attrs={{ "data-phase": state.phase }}
+      title={on ? "Off: the words as the page wrote them" : `Rewrite the main text in short, plain sentences (${lang}). Numbers, dates, amounts and names stay as written.`} />
   );
 }

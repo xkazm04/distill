@@ -99,8 +99,10 @@ test("claims and gist: an English article gets its claims underlined, counted, l
   await expect(frame.getByTestId("cap-gist-point").first()).toContainText("[GIST] The city council voted on Tuesday to build a tram line");
   await expect(gist).not.toContainText("Riverside tram line approved");
   await expect(frame.getByTestId("cap-gist-where")).toContainText("Written on this device");
-  // The gist is the first thing in This page.
-  expect(await frame.locator("#cap-part-page > *").first().getAttribute("data-testid")).toBe("cap-gist");
+  // U-54: Ask is the first thing in This page (the interactive feature); the gist leads what is to read, right under it.
+  const order = await frame.locator("#cap-part-page > *").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  expect(order[0]).toBe("cap-ask");
+  expect(order.filter((t) => t !== "cap-view")[1]).toBe("cap-gist");
 
   // Show me on the gist's third point: the page scrolls to it and highlights the sentence a moment.
   await showPart(frame, "cap-gist-show"); // r5-02: its part of More
@@ -200,7 +202,7 @@ test("claims: the marks follow a translation in and out (Keep Czech, Show Englis
   await expect(page.locator("[data-distill-translated], [data-distill-claim]")).toHaveCount(0);
 });
 
-test("claims: with no model nothing is shown as a claim, and More says why; no gist", async ({ distill }) => {
+test("claims: with no model nothing is shown as a claim, and More's footer says why, once; no gist, no Check tab", async ({ distill }) => {
   // No stand-in model: the e2e build's AI is off. The engine still finds candidates, but they are not claims.
   const tab = await distill.openTab("caption-claims");
   await startCaption(distill.worker, tab.id);
@@ -211,8 +213,11 @@ test("claims: with no model nothing is shown as a claim, and More says why; no g
   await expect(frame.getByTestId("cap-chip")).toHaveText("No AI used");
   expect((await marks(tab.page)).ranges).toBe(0);
   await expect(tab.page.locator("[data-distill-claim]")).toHaveCount(0);
-  await openMore(frame, "cap-claims");
-  await expect(frame.getByTestId("cap-claims")).toContainText("needs an AI model, and none can run here");
+  // U-52 (EF-10): no section that only says it cannot run; the footer says the AI is off, once.
+  await openMore(frame, "cap-ask-unavailable");
+  await expect(frame.getByTestId("cap-more-foot").getByTestId("cap-ask-unavailable")).toBeVisible();
+  await expect(frame.getByTestId("cap-claims")).toHaveCount(0);
+  await expect(frame.getByTestId("cap-tab-check")).toHaveCount(0);
   await expect(frame.getByTestId("cap-claim")).toHaveCount(0);
   await expect(frame.getByTestId("cap-gist")).toHaveCount(0);
 });
@@ -225,14 +230,17 @@ test("claims: the phone status keeps the count, its first line one line and neve
   const frame = await captionFrame(tab.page);
   const status = frame.getByTestId("cap-status");
   await expect(status).toHaveText(/6 claims to check$/, { timeout: 15_000 });
-  // r5-03: the full status is read out (cap-status); the eye reads one line of a sentence and chips, the count a chip
-  // or folded into "+n", nothing cut.
+  // r5-03: the full status is read out (cap-status); the eye reads one line, nothing cut. U-60: on a phone no fact
+  // chip; the count is in "+n more" where it fits whole, else on More's Check tab.
   const line = frame.getByTestId("cap-line");
   const box = await line.boundingBox();
   expect(box?.height ?? 99).toBeLessThanOrEqual(46);
   expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const more = frame.getByTestId("cap-fact-more");
-  const said = `${(await frame.getByTestId("cap-fact").allTextContents()).join(", ")}, ${(await more.count()) ? await more.getAttribute("title") : ""}`;
-  expect(said).toContain("6 claims");
+  await expect(frame.getByTestId("cap-fact")).toHaveCount(0);
+  if (await more.count()) await expect(more).toHaveAttribute("title", /6 claims/);
+  await frame.getByTestId("cap-more-btn").click();
+  await expect(frame.getByTestId("cap-tab-check")).toContainText("6");
+  await frame.getByTestId("cap-sheet-close").click();
   await shot(tab.page, "r2-01-demo-390");
 });

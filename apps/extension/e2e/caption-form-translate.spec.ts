@@ -8,7 +8,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Worker } from "playwright/test";
-import { captionFrame, startCaption } from "./caption";
+import { captionFrame, openMoreAt, startCaption } from "./caption";
 import { expect, OUT, test } from "./harness";
 
 const NAME = "Zqxvlenka Wbrtnovsky";
@@ -142,6 +142,10 @@ test("form translate: every word of the form in English and back; the same data 
   expect(plainErrors).toContain("Toto pole je povinné");
   await page.evaluate(() => { document.querySelector("#plain-echo")?.remove(); document.querySelector("#plain-late")?.remove(); });
 
+  // U-50 (owner D1): on a form the row's one contextual action is Guide me in English; Keep Czech is in More, This page.
+  await expect(frame.getByTestId("cap-row").getByTestId("cap-guide")).toBeVisible();
+  await expect(frame.getByTestId("cap-row").getByTestId("cap-keep-source")).toHaveCount(0);
+  await openMoreAt(frame, "cap-keep-source");
   // Keep Czech: the form's own words, exactly; the same data; Show English brings the translation back.
   await frame.getByTestId("cap-keep-source").click();
   await expect(frame.getByTestId("cap-keep-source")).toHaveText("Show English");
@@ -149,6 +153,7 @@ test("form translate: every word of the form in English and back; the same data 
   expect(await submit(page)).toEqual(before);
   await frame.getByTestId("cap-keep-source").click();
   await expect(page.locator("legend").first()).toHaveText("[EN] Kdo závadu hlásí");
+  await frame.locator("body").press("Escape");
 
   // Original: the untouched form; Back to Distill shows the translation again.
   await frame.getByTestId("cap-original").click();

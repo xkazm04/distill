@@ -161,8 +161,10 @@ test("caption comfort: tiny grey text on long lines becomes 16 px, AA contrast a
   await frame.getByTestId("cap-more-btn").click();
   await showPart(frame, "cap-comfort-section"); // r5-02: its part of More
   const section = frame.getByTestId("cap-comfort-section");
-  await expect(section).toContainText("Reading");
-  await expect(section).toContainText(`Easier-to-read text on ${after.marked} parts of the page`);
+  // U-55: one switch row of the Changes list: the switch, its label, and how much it changed as the quiet state.
+  await expect(section).toContainText("Easier to read");
+  await expect(section).toContainText(`${after.marked} parts`);
+  await expect(section.locator(".set-state")).toHaveAttribute("title", `Easier-to-read text on ${after.marked} parts of the page`);
   const sw = frame.getByTestId("cap-comfort");
   await expect(sw).toBeChecked();
   await expect(frame.getByLabel("Easier to read")).toBeVisible();
@@ -173,7 +175,7 @@ test("caption comfort: tiny grey text on long lines becomes 16 px, AA contrast a
   await sw.click();
   await expect(sw).not.toBeChecked();
   await expect.poll(async () => (await reading(tab.page)).p.size).toBe(11);
-  await expect(section).toContainText(`on ${after.marked} parts`);
+  await expect(section).toContainText(`${after.marked} parts`);
   await shot(tab.page, "comfort-off");
   await sw.click();
   await expect(sw).toBeChecked();

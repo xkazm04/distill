@@ -136,6 +136,16 @@ export type ContentRequest =
   /** From the caption: one step of a tour, highlighted and scrolled to; null ends the tour (r4-08). */
   | { type: "distill:caption:tour"; step: TourStep | null };
 
+/** U-50 (owner D1): the strip's "Guide me in English" asks the side panel to open on Fill a form. The request is kept in
+ *  chrome.storage.session under this key (no page content, no value): the panel reads it when it opens, follows it
+ *  while it is open, and removes it once followed. */
+export const PANEL_VIEW_KEY = "distill:panel:view";
+export interface PanelViewRequest { view: "wayfill"; tabId: number; at: number }
+export function isPanelViewRequest(v: unknown): v is PanelViewRequest {
+  const x = v as Partial<PanelViewRequest> | null;
+  return !!x && x.view === "wayfill" && typeof x.tabId === "number" && typeof x.at === "number";
+}
+
 /** A tour step (r4-08): something Distill already found on the page, by its own id. */
 export type TourStep =
   | { kind: "text"; blockId: string; sentence: string }

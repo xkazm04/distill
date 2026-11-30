@@ -130,7 +130,7 @@ test("byline and actions: the strip says when and how much there is to do; More 
   expect(await article(page)).toBe(before);
 });
 
-test("byline and actions: a news article without a date says so in More only, and asks nothing of the reader", async ({ distill }) => {
+test("byline and actions: a news article with no date and no name shows no byline at all (U-52), and asks nothing of the reader", async ({ distill }) => {
   const tab = await distill.openTab("caption-claims");
   await startCaption(distill.worker, tab.id);
   const frame = await captionFrame(tab.page);
@@ -138,8 +138,9 @@ test("byline and actions: a news article without a date says so in More only, an
   await tab.page.waitForTimeout(800);
   await expect(frame.getByTestId("cap-status")).not.toHaveText(/things? to do|Published/);
   await frame.getByTestId("cap-more-btn").click();
-  await showPart(frame, "cap-byline");
-  await expect(frame.getByTestId("cap-byline-nodate")).toHaveText("No date on this page.");
+  await expect(frame.getByTestId("cap-more")).toBeVisible();
+  // U-52 (EF-10): a section with nothing to show is not shown (it was "No date on this page." under its own heading).
+  await expect(frame.getByTestId("cap-byline")).toHaveCount(0);
   await expect(frame.getByTestId("cap-actions")).toHaveCount(0);
   expect((await highlights(tab.page)).ranges).toBe(0);
 });

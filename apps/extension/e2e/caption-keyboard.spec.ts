@@ -182,12 +182,13 @@ test("keyboard: the phone sheet - opened, made full, closed from the keyboard; e
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "half");
   await settled(page);
   const half = await walk(page, frame, 120);
-  expect(half.map((s) => tid(s.id))).toEqual(expect.arrayContaining(["cap-sheet-grip", "cap-sheet-size", "cap-sheet-close"]));
+  // U-61: the sheet's bar is Original, the grip and the close icon (no "Full screen" text button).
+  expect(half.map((s) => tid(s.id))).toEqual(expect.arrayContaining(["cap-original", "cap-sheet-grip", "cap-sheet-close"]));
   expect(noRing(half)).toEqual([]);
   // The sheet's own buttons come first, then its tabs.
   const ids = half.map((s) => tid(s.id));
   expect(ids.indexOf("cap-sheet-close")).toBeLessThan(ids.findIndex((id) => id.startsWith("cap-tab-")));
-  await frame.getByTestId("cap-sheet-size").focus();
+  await frame.getByTestId("cap-sheet-grip").focus();
   await page.keyboard.press("Enter");
   await expect(frame.getByTestId("cap-more")).toHaveAttribute("data-sheet", "full");
   await frame.getByTestId("cap-sheet-close").focus();

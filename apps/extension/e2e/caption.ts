@@ -194,9 +194,13 @@ export function stripFont(frame: Frame): Promise<string> {
 }
 
 /** r5-02: More is in parts behind a tab row. Shows the part that holds the section `testid` (clicks its tab unless it
- *  is the one showing), waiting for the section to be there. More must be open. */
+ *  is the one showing), waiting for the section to be there. More must be open. U-51: what sits in More's footer (the
+ *  model line, Open side panel, Close Distill, why Ask is off) is on every tab: nothing to click, it is waited for. */
 export async function showPart(frame: Frame, testid: string, timeout = 10_000): Promise<void> {
   const panel = frame.locator(`[role="tabpanel"]:has([data-testid="${testid}"])`).first();
+  const foot = frame.locator(`[data-testid="cap-more-foot"] [data-testid="${testid}"]`).first();
+  await expect(async () => { expect((await panel.count()) + (await foot.count())).toBeGreaterThan(0); }).toPass({ timeout });
+  if (await foot.count()) { await foot.waitFor({ timeout }); return; }
   await panel.waitFor({ state: "attached", timeout });
   const id = await panel.getAttribute("id");
   const tab = frame.locator(`[role="tab"][aria-controls="${id}"]`);

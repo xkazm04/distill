@@ -37,7 +37,7 @@ let local: Record<string, unknown> = {};
   },
 };
 
-const { ClaimCheck, ChecksControls, useChecks, resetChecksForTest, addressOnly, chipWithChecks, CHECKS_KEY } = await import("./ClaimCheck");
+const { ClaimCheck, ClaimVerdict, ChecksControls, useChecks, resetChecksForTest, addressOnly, chipWithChecks, CHECKS_KEY } = await import("./ClaimCheck");
 
 const claims: Claim[] = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, blockId: `t${i}`, text: `Claim number ${i} says 4${i}% of people agree.`, why: "number" }));
 const grounding = [{ title: "Example News", url: "https://example.com/a" }, { title: "Plain", url: "http://example.net/x" }];
@@ -48,7 +48,7 @@ function Harness(props: { claims: Claim[] }) {
   const checks = useChecks(props.claims);
   return createElement(Fragment, null,
     createElement(ChecksControls, { checks, claims: props.claims }),
-    ...props.claims.map((c) => createElement("div", { key: c.id, "data-row": c.id }, createElement(ClaimCheck, { claim: c, checks }))));
+    ...props.claims.map((c) => createElement("div", { key: c.id, "data-row": c.id }, createElement(ClaimCheck, { claim: c, checks }), createElement(ClaimVerdict, { claim: c, checks }))));
 }
 
 let el: HTMLElement;
@@ -107,16 +107,18 @@ describe("consent", () => {
     expect(addressOnly("not a url")).toBe("");
   });
 
-  it("Not now sends nothing and is remembered; a Check then asks again in its own row and checks only that claim", async () => {
+  it("Not now sends nothing and is remembered; a Check then asks again, once above the list (U-63), and checks only that claim", async () => {
     await render();
     await click($('[data-testid="cap-check-notnow"]'));
     expect(local[CHECKS_KEY]).toMatchObject({ consent: "no" });
     expect(runGrounded).not.toHaveBeenCalled();
     expect($('[data-testid="cap-check-consent"]')).toBeNull();
     await click(row("c3").querySelector('[data-testid="cap-check-btn"]'));
-    expect(row("c3").querySelector('[data-testid="cap-check-consent"]')).not.toBeNull();
+    expect(row("c3").querySelector('[data-testid="cap-check-consent"]')).toBeNull();
+    expect($('[data-testid="cap-checks"] [data-testid="cap-check-consent"]')).not.toBeNull();
+    expect(row("c3").textContent).toContain("Waiting for your OK above");
     expect(runGrounded).not.toHaveBeenCalled();
-    await click(row("c3").querySelector('[data-testid="cap-check-agree"]'));
+    await click($('[data-testid="cap-check-agree"]'));
     // The pressed claim first; then the automatic top three, now that the person agreed.
     expect(runGrounded.mock.calls.map((c) => (c[2] as { claim: string }).claim)).toEqual([claims[3]!.text, claims[0]!.text, claims[1]!.text, claims[2]!.text]);
   });
@@ -160,6 +162,9 @@ describe("a verdict", () => {
     expect(where.getAttribute("data-src")).toBe("in_cloud");
     expect(where.getAttribute("title")).toMatch(/in the cloud, with Google Search\. Checked on the web in the cloud\./);
     expect(r.querySelector('[data-testid="cap-check-reason"]')?.textContent).toBe("Officials give a lower number.");
+    // U-63 (owner D6): the reason and the other sources behind Details; the verdict, its chip and the first source in view.
+    expect(r.querySelector('[data-testid="cap-check-reason"]')?.closest("details")).not.toBeNull();
+    expect(r.querySelector('[data-testid="cap-check-verdict"]')?.closest("details")).toBeNull();
     const links = Array.from(r.querySelectorAll<HTMLAnchorElement>('[data-testid="cap-check-source"]'));
     expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.target, a.rel])).toEqual([["Example News", "https://example.com/a", "_blank", "noopener noreferrer"]]);
     expect(r.innerHTML).not.toContain("made-up");
@@ -206,6 +211,7 @@ describe("Google's Search Suggestions (r3-02)", () => {
     await click(row("c0").querySelector('[data-testid="cap-check-btn"]'));
     const box = row("c0").querySelector('[data-testid="cap-check-suggestions"]')!;
     expect(box.textContent).toContain("Search on Google");
+    expect(box.closest("details")).toBeNull(); // U-63 (owner D6): the suggestions stay visible with the answer
     const frame = box.querySelector("iframe")!;
     expect(frame.getAttribute("sandbox")).toBe("allow-popups allow-popups-to-escape-sandbox");
     expect(frame.getAttribute("sandbox")).not.toMatch(/allow-scripts|allow-same-origin|allow-top-navigation|allow-forms/);

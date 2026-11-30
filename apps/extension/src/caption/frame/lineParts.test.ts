@@ -26,6 +26,11 @@ describe("sentence", () => {
     expect(sentence(input({ report: report({ lang: "cs" }), translate: { phase: "translating", from: "cs", showingSource: false } })).long).toBe("Translating from Czech...");
     expect(sentence(input({ report: report({ lang: "cs" }), translate: { phase: "failed", from: "cs", showingSource: false } })).short).toBe("Not translated");
   });
+  it("U-64: says a failed translation failed, with its reason, and marks it as a failure", () => {
+    const s = sentence(input({ report: report({ lang: "cs" }), translate: { phase: "failed", from: "cs", problem: "the AI is busy right now", showingSource: false } }));
+    expect(s).toEqual({ long: "Not translated: the AI is busy", short: "Not translated", failed: true });
+    expect(sentence(input()).failed).toBeUndefined();
+  });
   it("says when the cookie banner was all there was", () => {
     expect(sentence(input({ report: report({ items: [item("c", "cookie")], consent: "rejected" }) })).long).toBe("Cookies rejected · nothing else to remove");
     expect(sentence(input({ report: report({ items: [] }) })).long).toBe("Nothing to remove");
@@ -37,16 +42,16 @@ describe("sentence", () => {
 });
 
 describe("chips", () => {
-  it("gives each other fact a chip with its number and the part it opens", () => {
+  it("gives each other fact a chip with its number, the part and the section it opens, most useful first (U-50)", () => {
     const c = chips(input({
       report: report({ restored: ["1"], consent: "rejected", calm: { media: 3, motion: 0 } }), claims: 6, actions: 4,
       byline: { from: "data", published: "2023-01-10", updated: "2026-11-20" } as LineInput["byline"],
     }));
-    expect(c.map((x) => [x.text, x.part])).toEqual([
-      ["2 removed", "removed"], ["6 claims", "check"], ["4 to do", "do"], ["published 3 years ago", "page"],
-      ["cookies rejected", "settings"], ["paused 3 videos", "settings"],
+    expect(c.map((x) => [x.text, x.part, x.section])).toEqual([
+      ["4 to do", "do", "cap-actions"], ["6 claims", "check", "cap-claims"], ["published 3 years ago", "page", "cap-byline"],
+      ["2 removed", "changes", "cap-removed"], ["cookies rejected", "changes", "cap-consent-section"], ["paused 3 videos", "changes", "cap-calm"],
     ]);
-    expect(c[0]?.title).toContain("1 shown again");
+    expect(c.find((x) => x.id === "removed")?.title).toContain("1 shown again");
   });
   it("shows no date chip when the page was not updated well after it was published", () => {
     expect(chips(input({ byline: { from: "data", published: "2026-11-01", updated: "2026-11-03" } as LineInput["byline"] })).map((x) => x.id)).toEqual(["removed"]);
@@ -61,21 +66,25 @@ describe("chips", () => {
 
 describe("fit", () => {
   const w = { long: 120, short: 60, chips: [80, 70, 90], plus: 30, gap: 6 };
-  it("keeps the long sentence and every chip when they fit", () => {
-    expect(fit(500, w)).toEqual({ short: false, shown: 3 });
+  it("U-50: shows one chip at most, however much room there is; the rest fold into +n more", () => {
+    expect(fit(2000, w)).toEqual({ short: false, shown: 1 });
+    expect(fit(500, { ...w, chips: [80] })).toEqual({ short: false, shown: 1 });
   });
-  it("on a phone, shortens the sentence first, then folds chips from the end into a +n chip, never cutting one", () => {
-    expect(fit(320, w, true)).toEqual({ short: true, shown: 3 });
-    // short 60, two chips 86 + 76, the +1 chip 36: 258 px
-    expect(fit(260, w, true)).toEqual({ short: true, shown: 2 });
-    expect(fit(250, w, true)).toEqual({ short: true, shown: 1 });
+  it("on a wide strip, folds the chip before the sentence shortens, never cutting one", () => {
+    // long 120, one chip 86, the +2 chip 36: 242 px
+    expect(fit(242, w)).toEqual({ short: false, shown: 1 });
+    // long 120 and +3 alone: 156 px
+    expect(fit(200, w)).toEqual({ short: false, shown: 0 });
+    expect(fit(150, w)).toEqual({ short: true, shown: 0 });
+  });
+  it("U-60: on a phone, no chip at all: every fact is in +n more, and the sentence shortens when the room is small", () => {
+    expect(fit(320, w, true)).toEqual({ short: false, shown: 0 });
     expect(fit(100, w, true)).toEqual({ short: true, shown: 0 });
   });
-  it("on a wide strip, folds the last chips first and keeps the long sentence while one chip fits beside it", () => {
-    // long 120, two chips 86 + 76, the +1 chip 36: 318 px
-    expect(fit(320, w)).toEqual({ short: false, shown: 2 });
-    expect(fit(250, w)).toEqual({ short: false, shown: 1 });
-    // not even one chip beside the long sentence: the short one, with what fits
-    expect(fit(240, w)).toEqual({ short: true, shown: 1 });
+  it("U-60: with no room for +n more beside the short sentence, the facts stay in More (never cut)", () => {
+    expect(fit(80, w, true)).toEqual({ short: true, shown: 0, plus: false });
+    expect(fit(80, { ...w, chips: [] }, true)).toEqual({ short: true, shown: 0 });
+    // Not even the short sentence: nothing of the line is cut, the sentence is read out and in the line's title.
+    expect(fit(40, w, true)).toEqual({ short: true, shown: 0, plus: false, bare: true });
   });
 });

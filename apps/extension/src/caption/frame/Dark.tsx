@@ -3,7 +3,7 @@
 // light; switching it off stops that. Kept on this device (chrome.storage.local). No AI.
 import { useEffect, useSyncExternalStore } from "react";
 import type { CleanReport } from "../../messages";
-import { Note, Section, Switch } from "./kit";
+import { SetItem, SetRow, Switch } from "./kit";
 import { send } from "./send";
 
 export const DARK_KEY = "distill:dark";
@@ -81,14 +81,16 @@ export function DarkSection(_props: { report: CleanReport; setReport: (r: CleanR
     set({ auto: on });
     await apply(on, false);
   };
+  // U-55: one row; "dark already" and "on by itself" are its quiet state, the rest its title (U-53).
+  const state = s.alreadyDark ? "dark already" : s.dark && s.byItself ? "on by itself" : undefined;
+  const stateTitle = s.alreadyDark ? "This page is dark already, so Distill left its colours as they are." : "On by itself: Chrome is in dark mode.";
   return (
-    <Section id="cap-dark-h" title="Dark page" testid="cap-dark-section" className="k-switches">
-      <Switch checked={s.dark} disabled={s.busy} onChange={(on) => void toggle(on)} label="Dark page" testid="cap-dark"
-        attrs={{ "data-already-dark": s.alreadyDark ? "true" : undefined }}
-        title="The page's own colours darkened; photos, videos, maps and logos keep theirs." />
-      {s.alreadyDark && <Note testid="cap-dark-note">This page is dark already, so Distill left its colours as they are.</Note>}
-      {s.dark && s.byItself && <Note testid="cap-dark-note">On by itself: Chrome is in dark mode.</Note>}
-      {s.auto && !s.alreadyDark && <Note>Turns on by itself when Chrome is in dark mode. Kept on this device only.</Note>}
-    </Section>
+    <SetItem testid="cap-dark-section" acted={s.dark}>
+      <SetRow state={state} stateTestid="cap-dark-note" stateTitle={stateTitle}>
+        <Switch checked={s.dark} disabled={s.busy} onChange={(on) => void toggle(on)} label="Dark page" testid="cap-dark"
+          attrs={{ "data-already-dark": s.alreadyDark ? "true" : undefined }}
+          title={`The page's own colours darkened; photos, videos, maps and logos keep theirs.${s.auto && !s.alreadyDark ? " Turns on by itself when Chrome is in dark mode." : ""}`} />
+      </SetRow>
+    </SetItem>
   );
 }

@@ -86,7 +86,7 @@ export function VideoSection(props: { report: CleanReport; setReport: (r: CleanR
   const now = v.currentTime === undefined ? -1 : chapterAt(v.chapters, v.currentTime);
   const sponsors = v.chapters.filter((c) => c.sponsor).length;
   return (
-    <Section id="cap-video-h" title="Chapters" count={v.chapters.length} testid="cap-video" className="video">
+    <Section id="cap-video-h" title={<>Chapters <span className="chip sm" data-src="none" title="From the video's description, no AI.">No AI</span></>} count={v.chapters.length} testid="cap-video" className="video">
       <ol className="video-list">
         {v.chapters.map((c, i) => (
           <li key={`${c.start}-${i}`} data-testid="cap-chapter" data-start={c.start} data-sponsor={c.sponsor ? "" : undefined}
@@ -101,7 +101,7 @@ export function VideoSection(props: { report: CleanReport; setReport: (r: CleanR
           </li>
         ))}
       </ol>
-      <Note>From the video's description, no AI.{sponsors > 0 ? " A sponsor part offers Skip in the strip while it plays." : ""}</Note>
+      {sponsors > 0 && <Note>A sponsor part offers Skip in the strip while it plays.</Note>}
     </Section>
   );
 }

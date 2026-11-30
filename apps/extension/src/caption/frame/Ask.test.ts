@@ -68,7 +68,7 @@ describe("the streamed answer", () => {
   afterEach(async () => { await act(async () => root.unmount()); el.remove(); });
 
   const ask = async () => {
-    await act(async () => { root.render(createElement(AskSection, { report: {} as never, setReport: () => undefined })); });
+    await act(async () => { root.render(createElement(AskSection, { report: {} as never, setReport: () => undefined, blocker: null })); });
     await flush();
     const input = $('[data-testid="cap-ask-input"]') as HTMLInputElement;
     await act(async () => {
@@ -103,6 +103,44 @@ describe("the streamed answer", () => {
     await flush();
     expect($('[data-testid="cap-ask-preview"]')).toBeNull();
     expect($('[data-testid="cap-ask-text"]')?.textContent).toBe("On Mondays.");
+  });
+
+  it("U-52: with a reason it cannot run, the section is not shown at all (More's footer says why)", async () => {
+    await act(async () => { root.render(createElement(AskSection, { report: {} as never, setReport: () => undefined, blocker: "no-ai" })); });
+    await flush();
+    expect(el.childElementCount).toBe(0);
+  });
+
+  it("U-54: Ask is the primary button once the box holds a question; the privacy promise is the box's title, not a note", async () => {
+    await act(async () => { root.render(createElement(AskSection, { report: {} as never, setReport: () => undefined, blocker: null })); });
+    await flush();
+    expect($('[data-testid="cap-ask-go"]')?.className).toBe("btn");
+    expect($('[data-testid="cap-ask-input"]')?.title).toMatch(/never sent to the cloud/);
+    expect(el.querySelector(".note")).toBeNull();
+    const input = $('[data-testid="cap-ask-input"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "When?");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect($('[data-testid="cap-ask-go"]')?.className).toBe("btn primary");
+  });
+
+  it("U-54: the answer sits in a card with where it ran, and the phone hears it arrived", async () => {
+    const arrived = vi.fn();
+    await act(async () => { root.render(createElement(AskSection, { report: {} as never, setReport: () => undefined, blocker: null, onAnswer: arrived })); });
+    await flush();
+    const input = $('[data-testid="cap-ask-input"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "When is it open?");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { $('[data-testid="cap-ask-go"]')!.click(); });
+    await flush();
+    await act(async () => { finish({ answer: "On Mondays.", blockId: "b1", sentence: "The office is open on Mondays." }); });
+    await flush();
+    expect($('[data-testid="cap-ask-answer"]')?.classList.contains("ask-card")).toBe(true);
+    expect($('[data-testid="cap-ask-where"]')?.textContent).toBe("On this device");
+    expect(arrived).toHaveBeenCalled();
   });
 
   it("a refused answer leaves no preview on screen", async () => {

@@ -7,8 +7,11 @@ import type { ActionKind } from "@distill/engine";
 import type { ActionItem, CleanReport } from "../../messages";
 import { ActionRow, CopyButton, Note, ReachLink, Rows, Section, ShowMe, Sub, useCopy, type IconKind } from "./kit";
 import { send } from "./send";
-import { MarksKey } from "./MarksKey";
 import "./actions.css";
+
+const FOUND_BY = "Found by patterns on this device, no AI. Underlined on the page while this list shows.";
+/** r4-01, U-53: why Show me opens the original, as the short label's title. */
+export const HIDDEN_WORDS = "In a part Distill hid. Show me opens the original there.";
 
 /** Found once per strip (one page), right after Clean; the status line and More share it. The highlight goes on with it. */
 let once: Promise<ActionItem[]> | null = null;
@@ -70,22 +73,24 @@ export function ActionsSection(props: { report: CleanReport; setReport: (r: Clea
   };
 
   return (
-    <Section id="cap-actions-h" title="What this page asks of you" count={items.length} testid="cap-actions" className="actions">
-      <Note>Found by patterns on this device, no AI. Highlighted on the page.</Note>
-      <MarksKey kind="actions" />
-      <Rows ordered className="actions-list">
+    <Section id="cap-actions-h" testid="cap-actions" className="actions" count={items.length}
+      title={<>What this page asks of you <span className="chip sm" data-src="none" title={FOUND_BY}>No AI</span></>}>
+      {/* U-53: no standing note and no legend; "No AI" says where it ran, its title how it was found (D4: the page
+          highlights the things to do only while this list shows) */}
+      <Rows ordered className="actions-list acts-cols">
         {items.map((it) => (
           <ActionRow key={it.id} testid="cap-action" attrs={{ "data-kind": it.kind, "data-hidden": it.hidden ? "" : undefined }}
             icon={actionIcon(it)} kind={ACTION_LABEL[it.kind]} text={it.text} textClass="action-text" textTestid="cap-action-text"
             sub={<>
               {!it.text.includes(it.quote) && <Sub testid="cap-action-quote">{it.quote}</Sub>}
-              {it.hidden && <Sub testid="cap-action-hidden">In a part Distill hid. Show me opens the original there.</Sub>}
+              {it.hidden && <span className="k-sub k-hidden" data-testid="cap-action-hidden" title={HIDDEN_WORDS}>In a part Distill hid</span>}
             </>}
+            // U-56 (EF-14): one order everywhere, in fixed columns: the primary (Call, Write), Show me, Copy.
             acts={<>
-              <ReachLink href={it.href} testid={{ call: "cap-action-call", write: "cap-action-write" }} />
-              <ShowMe onClick={() => void show(it)} label={`Show me: ${it.text.slice(0, 60)}`} testid="cap-action-show" />
-              <CopyButton copied={copier.copied(it.id)} onClick={() => void copier.copy(it.id, it.value ?? it.quote)}
-                label={`Copy: ${(it.value ?? it.quote).slice(0, 60)}`} testid="cap-action-copy" />
+              <span className="act-main"><ReachLink href={it.href} testid={{ call: "cap-action-call", write: "cap-action-write" }} /></span>
+              <span className="act-show"><ShowMe onClick={() => void show(it)} label={`Show me: ${it.text.slice(0, 60)}`} testid="cap-action-show" /></span>
+              <span className="act-copy"><CopyButton copied={copier.copied(it.id)} onClick={() => void copier.copy(it.id, it.value ?? it.quote)}
+                label={`Copy: ${(it.value ?? it.quote).slice(0, 60)}`} testid="cap-action-copy" /></span>
             </>}
             after={gone === it.id ? <span className="note">That part of the page is no longer shown.</span> : undefined} />
         ))}

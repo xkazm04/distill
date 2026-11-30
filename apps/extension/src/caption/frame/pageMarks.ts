@@ -9,9 +9,9 @@ import { send } from "./send";
 
 export { KEEP_MARKS_KEY };
 
-/** The lists whose marks a part of More shows: the claims in Check, the things to do in Do (or To do). */
+/** The lists whose marks a part of More shows: the claims in Check, the things to do in To do (part "do", parts.ts). */
 export function marksForPart(part: string | null): { claims: boolean; actions: boolean } {
-  return { claims: part === "check", actions: part === "do" || part === "todo" };
+  return { claims: part === "check", actions: part === "do" };
 }
 
 const tell = (m: { claims: boolean; actions: boolean }) =>

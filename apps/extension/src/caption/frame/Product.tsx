@@ -75,7 +75,7 @@ export function ProductSection(_props: { report: CleanReport; setReport: (r: Cle
   );
 
   return (
-    <Section id="cap-product-h" title="This product" testid="cap-product" className="product">
+    <Section id="cap-product-h" title={<>This product <span className="chip sm" data-src="none" title="Read from the page on this device, no AI.">No AI</span></>} testid="cap-product" className="product">
       {facts.name && <p className="product-name" data-testid="cap-product-name">{facts.name}</p>}
       {lead && (
         <p className="product-seen" data-testid="cap-product-seen">
@@ -93,7 +93,7 @@ export function ProductSection(_props: { report: CleanReport; setReport: (r: Cle
           <Facts className="product-card">{specs.map(row)}</Facts>
         </details>
       )}
-      <Note>Read from the page on this device, no AI.</Note>
+
     </Section>
   );
 }

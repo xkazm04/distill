@@ -9,7 +9,7 @@ import type { CleanReport } from "../../messages";
 import { hasSite, removeSite, requestSite } from "../sitePermission";
 import { describePrefs, idsToShow, loadSites, parseSites, prefsNow, samePrefs, siteName, siteOrigin, SITES_KEY, updateSite, type SiteEntry } from "../sites";
 import { knowComfort } from "./Comfort";
-import { Failed, Note, Section, Switch } from "./kit";
+import { Failed, SetItem, SetRow, SetSub, Switch } from "./kit";
 import { send } from "./send";
 import { langName } from "./status";
 import type { Translate } from "./Translate";
@@ -158,20 +158,21 @@ export function RememberSection(props: { report: CleanReport; remember?: Remembe
   const site = siteName(r.origin);
   const on = !!r.entry;
   const kept = r.entry ? describePrefs(r.entry.prefs, langName, props.report.lang) : [];
+  // U-55: one setting of the Changes list. On: "opens by itself" is its quiet state, what is remembered and Forget under
+  // it; off: Chrome's question is the switch's title (U-53). A refusal is said in the state slot.
   return (
-    <Section id="cap-remember-h" title="This site" testid="cap-remember" className="k-switches">
-      <Switch checked={on} disabled={r.busy} testid="cap-remember-switch" label="Always clean this site"
-        onChange={(next) => { if (next) r.turnOn(); else void r.forget(); }} />
-      {on ? (
-        <>
-          <Note testid="cap-remember-note">Distill opens by itself on {site}. Kept on this device only.</Note>
-          {kept.length > 0 && <Note testid="cap-remember-kept">Remembered here: {kept.join(" · ")}.</Note>}
+    <SetItem testid="cap-remember" acted={on}>
+      <SetRow state={r.problem ? <Failed why={r.problem} /> : on ? `opens by itself on ${site}` : undefined} stateTestid={on && !r.problem ? "cap-remember-note" : undefined}>
+        <Switch checked={on} disabled={r.busy} testid="cap-remember-switch" label="Always clean this site"
+          title={on ? `Distill opens by itself on ${site}. Kept on this device only.` : `Chrome will ask to let Distill open on ${site} only.`}
+          onChange={(next) => { if (next) r.turnOn(); else void r.forget(); }} />
+      </SetRow>
+      {on && (
+        <SetSub>
+          {kept.length > 0 && <span data-testid="cap-remember-kept">Remembered here: {kept.join(" · ")}. </span>}
           <button type="button" className="btn quiet" disabled={r.busy} onClick={() => void r.forget()} data-testid="cap-remember-forget">Forget this site</button>
-        </>
-      ) : (
-        <Note>Chrome will ask to let Distill open on {site} only.</Note>
+        </SetSub>
       )}
-      {r.problem && <Failed why={r.problem} />}
-    </Section>
+    </SetItem>
   );
 }

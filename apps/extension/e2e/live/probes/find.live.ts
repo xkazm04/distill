@@ -165,7 +165,7 @@ for (const site of SITES) {
       await shot("more");
       // G6: an address the card found, shown on the page (when it is in a part Distill kept).
       const address = frame.locator('[data-testid="cap-contact-item"][data-kind="address"]').first();
-      const showIt = address.getByRole("button", { name: "Show on page" });
+      const showIt = address.getByRole("button", { name: /^Show me/ });
       if (await showIt.count()) {
         await showIt.click();
         await settled(page);
@@ -188,7 +188,10 @@ for (const site of SITES) {
         r.traps = await trapsOf(page);
         const fields = await fieldsSeen(page);
         const expected = fields.find((f) => f.required && f.empty) ?? fields.find((f) => f.empty) ?? null;
-        await frame.getByTestId("cap-form-next").click();
+        // U-50: on a form in another language the row offers Guide me; the next empty field is in More, To do.
+        const rowNext = frame.getByTestId("cap-form-next");
+        if (await rowNext.count()) await rowNext.click();
+        else { await frame.getByTestId("cap-more-btn").click(); await frame.getByTestId("cap-form").getByRole("button", { name: "Go to the next empty field" }).click(); }
         await page.waitForTimeout(900); // the smooth scroll
         const focused = await focusedField(page);
         const after = await ask<FormProgress | null>(worker, tabId, { type: "distill:caption:form" });

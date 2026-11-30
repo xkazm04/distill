@@ -9,3 +9,11 @@
 .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
 .btn[aria-disabled="true"]:hover { background: var(--k-surface); }
 .btn.quiet[aria-disabled="true"]:hover { background: transparent; }
+/* U-60 (EF-12): a phone's tour line is "2 of 7 · Main point" in the one 56 px row */
+.tour-short { display: none; }
+@media (max-width: 560px) {
+  .row > .tour-status > .tour-n, .row > .tour-status > .tour-long { display: none; }
+  .row > .tour-status > .tour-short { display: inline; }
+  .row > .tour-status > .tour-short::after { content: attr(data-short); }
+  .row > .tour-status { -webkit-line-clamp: 1; line-clamp: 1; }
+}

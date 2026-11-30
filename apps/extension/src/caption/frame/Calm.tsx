@@ -1,7 +1,7 @@
 // #8 Calm the page: "Paused 1 video and 2 moving parts" with Play again, in More. Shown only when Calm held something.
 import { useState } from "react";
 import type { CleanReport } from "../../messages";
-import { Failed, Section } from "./kit";
+import { Failed, SetItem, SetRow } from "./kit";
 import { send } from "./send";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -27,11 +27,13 @@ export function CalmSection(props: { report: CleanReport; setReport: (r: CleanRe
       setProblem(e instanceof Error ? e.message : String(e));
     }
   };
+  // U-55: one row of the Changes list (it acted: it holds something); Play again, or why it could not, in its state slot.
   return (
-    <Section id="cap-calm-h" title="Motion" testid="cap-calm" className="k-switches">
-      <p className="k-line calm-line">{calmLine(report.calm)}</p>
-      <button type="button" className="btn" onClick={() => void play()} data-testid="cap-play">Play again</button>
-      {problem && <Failed why={`Could not play again: ${problem.replace(/\.$/, "")}.`} />}
-    </Section>
+    <SetItem testid="cap-calm" acted>
+      <SetRow state={problem ? <Failed why={`Could not play again: ${problem.replace(/\.$/, "")}.`} />
+        : <button type="button" className="btn" onClick={() => void play()} data-testid="cap-play">Play again</button>}>
+        <p className="k-line calm-line">{calmLine(report.calm)}</p>
+      </SetRow>
+    </SetItem>
   );
 }

@@ -61,7 +61,8 @@ test("waiting: the gist and the claims wait in their own shape, then answer; Ask
   await expect(frame.getByTestId("cap-claim")).toHaveCount(6);
   // r5-04: the count in its pill, read as "(6)"; each claim with its line icon.
   await expect(claims.locator(".k-count")).toHaveText("(6)");
-  await expect(frame.getByTestId("cap-claim").first().locator("svg[data-icon=claim]")).toHaveCount(1);
+  // U-63 (EF-15): every claim had the same magnifier icon, so none; the kind column says why it is worth checking.
+  await expect(frame.getByTestId("cap-claim").first().locator("svg[data-icon=claim]")).toHaveCount(0);
 
   // The web check waits beside its claim (after the one consent question).
   const first = frame.locator('[data-testid="cap-check"][data-claim]').nth(3);

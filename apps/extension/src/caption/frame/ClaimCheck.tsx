@@ -305,14 +305,17 @@ function Consent(props: { checks: Checks }) {
 
 const where = (src: InferenceSource) => (src === "in_cloud" ? "In the cloud" : src === "on_device" ? "On this device" : "Your agent");
 
-/** One claim's Check button, then its verdict, reason and sources. */
+/** One claim's Check button (or its wait, or its failure), beside the claim. U-63 (EF-15): the consent question is never
+ *  inside a row: it is asked once, above the list (ChecksControls); the verdict goes under the claim (ClaimVerdict). */
 export function ClaimCheck(props: { claim: Claim; checks: Checks }) {
   const { claim, checks } = props;
   if (isOnDeviceOnlyBuild()) return null; // ChecksControls says why there is no web check in this build
   const v = checks.checks[claim.id];
   const meta = checks.meta[claim.id];
   const problem = checks.problems[claim.id];
-  if (checks.asking === claim.id) return <div className="ck" data-testid="cap-check" data-claim={claim.id} data-state="asking"><Consent checks={checks} /></div>;
+  if (checks.asking === claim.id) {
+    return <div className="ck" data-testid="cap-check" data-claim={claim.id} data-state="asking"><span className="ck-wait-ok">Waiting for your OK above</span></div>;
+  }
   if (v === undefined) {
     return (
       <div className="ck" data-testid="cap-check" data-claim={claim.id} data-state="none">
@@ -335,26 +338,52 @@ export function ClaimCheck(props: { claim: Claim; checks: Checks }) {
       </div>
     );
   }
+  // Checked: the verdict is under the claim (ClaimVerdict); the row keeps no button.
+  return null;
+}
+
+/**
+ * U-63 (EF-15, owner D6): a checked claim's verdict, under the claim and across the full width. Line 1: the verdict, where
+ * it ran, the first source. Google's Search Suggestions stay visible with the answer (their terms ask for that); a
+ * Details disclosure holds only the reason and the other sources.
+ */
+export function ClaimVerdict(props: { claim: Claim; checks: Checks }) {
+  const { claim, checks } = props;
+  if (isOnDeviceOnlyBuild()) return null;
+  const v = checks.checks[claim.id];
+  if (typeof v !== "object") return null;
+  const meta = checks.meta[claim.id];
+  const [first, ...rest] = v.sources;
   return (
-    <div className="ck" data-testid="cap-check" data-claim={claim.id} data-state="done" data-verdict={v.verdict}>
+    <div className="ck ck-under" data-testid="cap-check" data-claim={claim.id} data-state="done" data-verdict={v.verdict}>
       <div className="ck-head">
         <span className="verdict" data-verdict={v.verdict} data-testid="cap-check-verdict">
           <span aria-hidden="true">{VERDICT_MARK[v.verdict]}</span> {VERDICT_WORDS[v.verdict]}
         </span>
         {meta && (
-          <span className="chip sm" data-src={meta.source} tabIndex={0} data-testid="cap-check-where"
+          <span className="chip sm" data-src={meta.source} data-testid="cap-check-where"
             title={`Checked ${meta.source === "in_cloud" ? "in the cloud, with Google Search" : where(meta.source).toLowerCase()}. ${meta.why}`}>{where(meta.source)}</span>
         )}
+        {first && (
+          <ul className="ck-sources" aria-label="First source">
+            <li><a href={first.url} target="_blank" rel="noopener noreferrer" data-testid="cap-check-source">{first.title}</a></li>
+          </ul>
+        )}
       </div>
-      {v.reason && <p className="ck-reason" data-testid="cap-check-reason">{v.reason}</p>}
-      {v.sources.length > 0 && (
-        <ul className="ck-sources" aria-label="Sources">
-          {v.sources.map((s) => (
-            <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" data-testid="cap-check-source">{s.title}</a></li>
-          ))}
-        </ul>
-      )}
       <SearchSuggestions html={meta?.entry} />
+      {(v.reason || rest.length > 0) && (
+        <details className="ck-details" data-testid="cap-check-details">
+          <summary>Details</summary>
+          {v.reason && <p className="ck-reason" data-testid="cap-check-reason">{v.reason}</p>}
+          {rest.length > 0 && (
+            <ul className="ck-sources" aria-label="Other sources">
+              {rest.map((s) => (
+                <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" data-testid="cap-check-source">{s.title}</a></li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
       {!!meta?.dropped && <span className="ck-dropped" data-testid="cap-check-dropped">{refused(meta.dropped)}</span>}
     </div>
   );
@@ -371,7 +400,8 @@ export function ChecksControls(props: { checks: Checks; claims: readonly Claim[]
   if (!claims.length || !checks.loaded) return null;
   const done = claims.filter((c) => typeof checks.checks[c.id] === "object").length;
   const busy = claims.some((c) => checks.checks[c.id] === "checking");
-  const asking = checks.asking === "all" || (!checks.consent && !checks.declined && checks.asking === null);
+  // U-63: the question is asked here, once, above the list, whichever claim's Check (or Check all) asked for it.
+  const asking = checks.asking !== null || (!checks.consent && !checks.declined);
   return (
     <Section id="cap-checks-h" title="Check on the web" testid="cap-checks" className="checks">
       {asking ? <Consent checks={checks} /> : checks.consent ? (
