@@ -299,6 +299,33 @@ export function Switch(props: {
   );
 }
 
+// ---- the switch list (U-55) ------------------------------------------------------------------------------------------
+
+/**
+ * U-55 (EO-14, EF-6): one setting of the Changes list, one cell of its two-column grid, no heading of its own. `acted`:
+ * the feature did something on this page, so it sorts first. Holds one or more SetRows and, under them, a SetSub line.
+ */
+export function SetItem(props: { testid: string; acted?: boolean; attrs?: Attrs; children?: ReactNode }) {
+  return <div className="set-item" data-testid={props.testid} data-acted={props.acted ? "" : undefined} {...props.attrs}>{props.children}</div>;
+}
+
+/** One row: the control (a Switch, or words), then a quiet state at the right ("4 parts", "rejected here", a reason). */
+export function SetRow(props: { children: ReactNode; state?: ReactNode; stateTestid?: string; stateTitle?: string; stateAttrs?: Attrs }) {
+  return (
+    <div className="set-row">
+      {props.children}
+      {props.state !== undefined && props.state !== null && props.state !== false && (
+        <span className="set-state" data-testid={props.stateTestid} title={props.stateTitle} {...props.stateAttrs}>{props.state}</span>
+      )}
+    </div>
+  );
+}
+
+/** A quieter line under a setting's rows (a choice to make, where the rates came from). */
+export function SetSub(props: { testid?: string; children: ReactNode }) {
+  return <p className="set-sub" data-testid={props.testid}>{props.children}</p>;
+}
+
 /** "Not looked for: the AI is busy" -> one sentence with a capital and a full stop, for a Failed line. */
 export function sentence(lead: string, why: string | undefined, fallback = "something went wrong"): string {
   const w = (why ?? fallback).trim().replace(/\.$/, "");

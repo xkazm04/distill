@@ -2,8 +2,8 @@
 // too) with the engine's findContacts; this lists what it found, each with the one action that fits: Call (tel:),
 // Write (mailto:), Open (the contact page), plus Copy and Show on page. Page text only, read inside the browser.
 import { useEffect, useState } from "react";
-import type { CleanReport, ContactItem } from "../../messages";
-import { ActionRow, CopyButton, Note, ReachLink, Rows, Section, Sub, useCopy, type IconKind } from "./kit";
+import type { ActionItem, CleanReport, ContactItem } from "../../messages";
+import { ActionRow, CopyButton, Note, ReachLink, Rows, Section, ShowMe, useCopy, type IconKind } from "./kit";
 import { send, tabId } from "./send";
 
 /** Kept here for the sections that import it from Contact (round 3); the kit owns it now. */
@@ -18,9 +18,35 @@ const LABEL: Record<ContactItem["kind"], string> = {
 };
 const ICON: Record<ContactItem["kind"], IconKind> = { phone: "phone", email: "email", address: "address", hours: "hours", contactPage: "contactPage" };
 
-export function ContactSection(props: { report: CleanReport }) {
+const digits = (s: string) => s.replace(/\D/g, "");
+const words = (s: string) => s.toLowerCase().replace(/^(?:address|hours|phone|e-?mail|tel\.?)\s*:\s*/i, "").replace(/[\s.,;:–-]+/g, " ").trim();
+
+/**
+ * U-56 (EO-11, EF-14): a contact already listed under "What this page asks of you" is not listed again. A phone matches
+ * by its digits (7 or more), an e-mail by its address, an address or hours by their words (either holding the other).
+ */
+export function dedupeContacts(contacts: readonly ContactItem[], actions: readonly Pick<ActionItem, "kind" | "text" | "href" | "value" | "quote">[]): ContactItem[] {
+  const phones = new Set<string>();
+  const mails = new Set<string>();
+  const texts: string[] = [];
+  for (const a of actions) {
+    if (a.kind !== "contact" && a.kind !== "hours") continue;
+    if (a.href?.startsWith("tel:")) phones.add(digits(a.href));
+    if (a.href?.startsWith("mailto:")) mails.add(a.href.slice(7).toLowerCase());
+    for (const t of [a.text, a.value, a.quote]) if (t) { texts.push(words(t)); const d = digits(t); if (d.length >= 7) phones.add(d); }
+  }
+  return contacts.filter((c) => {
+    if (c.kind === "phone") { const d = digits(c.href ?? c.text); return !(d.length >= 7 && [...phones].some((p) => p.endsWith(d) || d.endsWith(p))); }
+    if (c.kind === "email") return !mails.has((c.href?.replace(/^mailto:/, "") ?? c.text).toLowerCase()) && !texts.some((t) => t.includes(c.text.toLowerCase()));
+    if (c.kind === "address" || c.kind === "hours") { const w = words(c.text); return !(w.length > 4 && texts.some((t) => t.includes(w) || (t.length > 4 && w.includes(t)))); }
+    return true;
+  });
+}
+
+export function ContactSection(props: { report: CleanReport; actions?: readonly ActionItem[] | null }) {
   const { report } = props;
-  const [items, setItems] = useState<ContactItem[] | null>(null);
+  const [found, setItems] = useState<ContactItem[] | null>(null);
+  const items = found && props.actions ? dedupeContacts(found, props.actions) : found;
   const copier = useCopy();
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -44,21 +70,22 @@ export function ContactSection(props: { report: CleanReport }) {
 
   return (
     <Section id="cap-contact-h" title="Contact" count={items.length} testid="cap-contact" className="contact">
-      <Rows>
+      <Rows className="acts-cols">
         {items.map((it) => (
           <ActionRow key={it.id} testid="cap-contact-item" attrs={{ "data-kind": it.kind }} icon={ICON[it.kind]} kind={LABEL[it.kind]}
             text={it.text} textClass="contact-text"
-            sub={it.hidden ? <Sub>In a part Distill hid. Original shows it.</Sub> : undefined}
+            sub={it.hidden ? <span className="k-sub k-hidden" title="In a part Distill hid. Original shows it.">In a part Distill hid</span> : undefined}
+            // U-56 (EF-14): the same order and columns as the things to do: the primary, Show me, Copy.
             acts={<>
-              <span className="contact-main">
+              <span className="act-main">
                 <ReachLink href={it.kind === "phone" || it.kind === "email" ? it.href : undefined} />
                 {it.kind === "contactPage" && it.href && (
                   <button type="button" className="btn" onClick={() => { void chrome.tabs.update(tabId, { url: it.href as string }); }}>Open</button>
                 )}
               </span>
-              <CopyButton copied={copier.copied(it.id)} onClick={() => void copier.copy(it.id, it.kind === "contactPage" && it.href ? it.href : it.text)}
-                label={`Copy ${LABEL[it.kind].toLowerCase()}`} />
-              {!it.hidden && <button type="button" className="btn quiet" onClick={() => void show(it.id)}>Show on page</button>}
+              {!it.hidden && <span className="act-show"><ShowMe onClick={() => void show(it.id)} label={`Show me: ${it.text.slice(0, 60)}`} /></span>}
+              <span className="act-copy"><CopyButton copied={copier.copied(it.id)} onClick={() => void copier.copy(it.id, it.kind === "contactPage" && it.href ? it.href : it.text)}
+                label={`Copy ${LABEL[it.kind].toLowerCase()}`} /></span>
             </>} />
         ))}
       </Rows>

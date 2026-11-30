@@ -10,7 +10,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { currencyOfLocale, READER_CURRENCIES, type Rates } from "@distill/engine";
 import type { CleanReport, RatesReply, RatesRequest } from "../../messages";
-import { Failed, Note, Section, Switch } from "./kit";
+import { Failed, SetItem, SetRow, SetSub, Switch } from "./kit";
 import { send } from "./send";
 
 export const TERMS_KEY = "distill:terms";
@@ -112,29 +112,32 @@ export function TermsSection(_props: { report: CleanReport; setReport: (r: Clean
   else if (!s.prices && !s.dates) line = s.rates ? "No prices or dates to write here." : "No dates to write here.";
   else line = [s.rates ? `${plural(s.prices, "price")} in ${s.currency}` : "", s.dates ? `${plural(s.dates, "date")} written your way` : ""].filter(Boolean).join(", ") + ".";
 
+  // U-55: one setting of the Changes list: the switch with the currency beside it, what it wrote as its quiet state;
+  // the one choice to make (the rates) and where the rates came from under it.
   return (
-    <Section id="cap-terms-h" title="Prices and dates" testid="cap-terms-section" className="k-switches">
-      <Switch checked={s.on} disabled={busy} testid="cap-terms" label="In your terms"
-        onChange={(on) => { set({ on }); void keep(); void apply(); }} />
-      <label className="field">
-        <span>Your currency</span>{" "}
-        <select value={s.currency} disabled={busy || !s.on} data-testid="cap-terms-currency"
-          onChange={(e) => { set({ currency: e.currentTarget.value }); void keep(); void apply(); }}>
-          {READER_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </label>
-      <Note testid="cap-terms-line" attrs={{ "data-prices": String(s.prices), "data-dates": String(s.dates) }}>{line}</Note>
+    <SetItem testid="cap-terms-section" acted={s.on && s.phase === "ready" && s.prices + s.dates > 0}>
+      <SetRow state={line} stateTestid="cap-terms-line" stateAttrs={{ "data-prices": String(s.prices), "data-dates": String(s.dates) }}>
+        <Switch checked={s.on} disabled={busy} testid="cap-terms" label="Prices and dates my way"
+          onChange={(on) => { set({ on }); void keep(); void apply(); }} />
+        <label className="field">
+          <span className="vh">Your currency</span>
+          <select value={s.currency} disabled={busy || !s.on} data-testid="cap-terms-currency" title="Your currency"
+            onChange={(e) => { set({ currency: e.currentTarget.value }); void keep(); void apply(); }}>
+            {READER_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </SetRow>
       {s.on && !s.allowed && (
-        <p className="note">
-          <button type="button" className="btn quiet" onClick={allowRates} data-testid="cap-terms-allow">Show prices in {s.currency} too</button>{" "}
-          Distill downloads the European Central Bank's daily rates, once a day. Nothing about this page or you is sent.
-        </p>
+        <SetSub>
+          <button type="button" className="btn quiet" onClick={allowRates} data-testid="cap-terms-allow"
+            title="Distill downloads the European Central Bank's daily rates, once a day. Nothing about this page or you is sent.">Show prices in {s.currency} too</button>
+        </SetSub>
       )}
-      {s.on && s.allowed && s.rates && <Note testid="cap-terms-rates">Rates of {rateDay(s.rates)} from the European Central Bank, kept on this device. Point at a price to see its rate.</Note>}
+      {s.on && s.allowed && s.rates && <SetSub testid="cap-terms-rates">Rates of {rateDay(s.rates)} from the European Central Bank. Point at a price to see its rate.</SetSub>}
       {/* U-07: the rates' failure only matters on a page with a price they would have written. */}
       {s.on && s.allowed && s.noRates && s.unpriced > 0 && <Failed why="The rates could not be downloaded just now: only dates are written." onRetry={() => { set({ noRates: false }); void apply(); }}
         retryTestid="cap-terms-retry" retryLabel="Try again: download the rates" />}
       {s.problem && <Failed why={`Prices and dates were not written: ${s.problem.replace(/\.$/, "")}.`} />}
-    </Section>
+    </SetItem>
   );
 }

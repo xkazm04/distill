@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { bylineAgo, bylineDay, bylineLine, type Byline } from "@distill/engine";
 import type { CleanReport } from "../../messages";
-import { Empty, FactRow, Facts, Note, Section, type IconKind } from "./kit";
+import { Empty, FactRow, Facts, Section, type IconKind } from "./kit";
 import { send } from "./send";
 import "./byline.css";
 
@@ -66,15 +66,18 @@ export function BylineSection(props: { report: CleanReport; setReport: (r: Clean
   if (b.author) rows.push(["Author", b.author, "author", "author"]);
   if (b.publisher) rows.push(["Publisher", b.publisher, "publisher", "author"]);
   const dated = !!(b.published || b.updated);
+  // U-52 (EF-10): nothing to show (no date, no name) is no section at all.
+  if (!dated && rows.length === 0) return null;
   return (
     <Section id="cap-byline-h" title="Who wrote this and when" testid="cap-byline" className="byline" attrs={{ "data-from": b.from }}>
       {rows.length > 0 && (
         <Facts className="byline-rows">
-          {rows.map(([k, v, id, icon]) => <FactRow key={id} testid={`cap-byline-${id}`} icon={icon} label={k} value={v} />)}
+          {/* U-53: where the facts came from is each label's title, not a standing note */}
+          {rows.map(([k, v, id, icon]) => <FactRow key={id} testid={`cap-byline-${id}`} icon={icon} label={k} value={v}
+            labelTitle={`${FROM[b.from]} Nothing was fetched.`.trim()} />)}
         </Facts>
       )}
       {!dated && <Empty testid="cap-byline-nodate">No date on this page.</Empty>}
-      {dated && <Note>{FROM[b.from]} Nothing was fetched.</Note>}
     </Section>
   );
 }

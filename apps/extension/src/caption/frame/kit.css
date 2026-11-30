@@ -89,6 +89,23 @@
 /* U-07: the icon stays on its sentence's first line (the sentence takes the room, Try again wraps under it) */
 .k-failed > .k-icon { align-self: flex-start; margin-top: .15em; }
 
+/* ---- the switch list (U-55): one list of rows, two columns from 720 px; what acted on this page first ---- */
+.set-list { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--k-sp-6); }
+@media (min-width: 720px) { .set-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.set-item { display: flex; flex-direction: column; min-width: 0; padding: var(--k-sp-1) 0; border-top: 1px solid var(--k-quiet); }
+.set-item[data-acted] { order: -1; }
+.set-row { display: flex; align-items: center; gap: var(--k-sp-3); min-height: 40px; min-width: 0; }
+.set-row > .switch { margin: 0; flex: 1 1 auto; min-width: 0; }
+.set-row > .k-line { margin: 0; flex: 1 1 auto; min-width: 0; }
+.set-state { flex: 0 1 auto; min-width: 0; margin-left: auto; text-align: right; font-size: var(--k-fs-xs); color: var(--muted); }
+.set-state > .btn { min-height: 30px; }
+.set-state > .k-failed { margin: 0; justify-content: flex-end; font-size: var(--k-fs-xs); }
+.set-sub { margin: 0 0 var(--k-sp-2); padding-left: 50px; font-size: var(--k-fs-xs); color: var(--muted); }
+.set-sub > .btn { min-height: 28px; padding: 0 var(--k-sp-3); font-size: var(--k-fs-xs); }
+.set-row .field { min-height: 0; font-size: var(--k-fs-sm); }
+.set-foot { grid-column: 1 / -1; margin: var(--k-sp-2) 0 0; font-size: var(--k-fs-xs); color: var(--muted); }
+@media (max-width: 560px) { .set-row { min-height: var(--k-touch); } .set-sub { padding-left: 0; } }
+
 /* ---- focus: clear on every control of the strip (the base rule is in caption.css) ---- */
 .k-section :is(button, a, input, select, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 

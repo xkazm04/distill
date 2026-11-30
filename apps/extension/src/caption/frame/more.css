@@ -6,6 +6,8 @@
 .fl-sentence { flex: 0 0 auto; white-space: nowrap; }
 .first-line[data-wrap] { white-space: normal; flex: 1 1 0; }
 .first-line[data-wrap] .fl-sentence { white-space: normal; flex: 1 1 auto; min-width: 0; }
+/* U-64: a failed run reads as a failure: the kit's alert icon before the sentence, in the text's own colour */
+.first-line[data-failed] > .k-icon { color: var(--fg); }
 .fact { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: var(--k-control); padding: 0; margin: 0;
   border: 0; background: none; cursor: pointer; }
 /* U-24: a fact chip opens its part of More, so it is drawn as pressable: an outline in the full line colour (3:1) and a
@@ -24,9 +26,18 @@
 .fl-measure { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; display: flex; gap: var(--k-sp-3); white-space: nowrap;
   visibility: hidden; pointer-events: none; }
 
+/* ---- More: the tab row, ONE body height, the footer (U-51) ---- */
+/* The tab row and the footer keep their size; the body has its one height (--more-body, min(45% of the window, 360 px),
+   set from main.tsx) and scrolls inside. When the page side clamps the strip, More's own max height shrinks the body only. */
+.more { display: flex; flex-direction: column; overflow: hidden; }
+.more-tabs, .more-foot { flex: 0 0 auto; }
+.more-body { flex: 0 1 auto; min-height: 0; height: var(--more-body, 360px); overflow: auto; overscroll-behavior: contain; }
+
 /* ---- the tab row (r5-02) ---- */
 .more-tabs { display: flex; gap: var(--k-sp-1); margin: 0 0 var(--k-sp-4); border-bottom: 1px solid var(--k-quiet);
   overflow-x: auto; scrollbar-width: none; }
+/* U-65 (EF-23): a row that scrolls fades at its end, so the cut tab reads as "more this way" */
+.more-tabs[data-more] { mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); }
 .more-tab { display: inline-flex; align-items: center; gap: var(--k-sp-3); min-height: 36px; padding: var(--k-sp-2) var(--k-sp-4); margin-bottom: -1px; border: 0;
   border-bottom: 2px solid transparent; background: none; cursor: pointer; white-space: nowrap; font-size: var(--k-fs); color: var(--muted); }
 .more-tab:hover { color: var(--fg); background: var(--k-wash); }
@@ -34,19 +45,33 @@
 .more-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .tab-short { display: none; }
 
+/* ---- the footer (U-51): the model state, Open side panel, Close Distill; the same on every tab ---- */
+.more-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-1) var(--k-sp-3); margin-top: var(--k-sp-3); padding-top: var(--k-sp-2);
+  border-top: 1px solid var(--k-quiet); font-size: var(--k-fs-sm); color: var(--muted); }
+.more-foot .model { margin: 0; flex: 1 1 16rem; min-width: 0; }
+.more-foot .model > .btn { margin-left: var(--k-sp-2); }
+.more-foot .foot-ai { flex-basis: 100%; margin: 0; }
+.more-foot .btn { min-height: 30px; color: var(--fg); font-size: var(--k-fs-sm); }
+
 /* ---- the parts ---- */
 .more-part { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--k-sp-4) var(--k-sp-7); }
 .more-part[hidden] { display: none; }
-.more-part > .gist, .more-part > .ask, .more-part > .byline { grid-column: 1 / -1; }
-.part-removed { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.more-part > .gist, .more-part > .ask, .more-part > .byline, .more-part > .view { grid-column: 1 / -1; }
+/* U-50: how the page reads (Plain words, the translation's toggle), one line under Ask */
+.view { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-2) var(--k-sp-5); }
+.view > .switch { margin: 0; }
+/* Changes: the removed list, then the switch rows, one column of sections */
+.part-changes { grid-template-columns: minmax(0, 1fr); }
+/* U-65: the section a chip opened, washed a moment */
+.k-flash { background: var(--k-wash-strong); border-radius: var(--k-radius-sm); }
+@media (prefers-reduced-motion: no-preference) { .more-part > * { transition: background-color 600ms ease-out; } }
 
-/* ---- the phone sheet (r5-08) ---- */
+/* ---- the phone sheet (r5-08, U-61) ---- */
 .sheet-bar, .sheet-acts { display: none; }
 @media (max-width: 560px) {
   .tab-long { display: none; }
   .tab-short { display: inline; }
   .more-tab { flex: 1 0 auto; justify-content: center; min-height: var(--k-touch); min-width: var(--k-touch); padding: var(--k-sp-2) var(--k-sp-3); }
-  .part-removed { grid-template-columns: minmax(0, 1fr); }
   .more-part { grid-template-columns: minmax(0, 1fr); }
   .more-part > .contact { grid-column: 1 / -1; }
   .fact { min-height: var(--k-touch); min-width: var(--k-touch); }
@@ -54,18 +79,22 @@
 
   .cap[data-sheet] { height: 100vh; display: flex; flex-direction: column; }
   .cap[data-sheet] .cap-in { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; }
-  .cap[data-sheet] .more { flex: 1 1 auto; min-height: 0; max-height: none; padding-top: 0; overflow: auto; }
-  .cap[data-sheet] .row { flex: 0 0 auto; }
-  .sheet-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--k-sp-2); background: var(--k-surface); }
-  .sheet-grip { order: 1; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: var(--k-touch); padding: 0; border: 0;
+  .cap[data-sheet] .more { flex: 1 1 auto; min-height: 0; max-height: none; padding-top: 0; border-bottom: 0; }
+  .cap[data-sheet] .more-body { flex: 1 1 auto; height: auto; }
+  /* U-61: while the sheet is open the strip's own row hides; Original is in the sheet's bar */
+  .cap[data-sheet] .row { display: none; }
+  .sheet-bar { flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--k-sp-2); min-height: var(--k-touch); }
+  .sheet-bar > .sheet-original { justify-self: start; }
+  .sheet-grip { grid-column: 2; display: flex; align-items: center; justify-content: center; width: 96px; min-height: var(--k-touch); padding: 0; border: 0;
     background: none; cursor: grab; touch-action: none; }
   .sheet-grip:active { cursor: grabbing; }
   .sheet-handle { width: 44px; height: 5px; border-radius: var(--k-radius-pill); background: color-mix(in srgb, var(--fg) 30%, transparent); }
-  .sheet-size { order: 0; }
-  .sheet-close { order: 2; }
-  .sheet-acts { display: flex; flex-wrap: wrap; gap: var(--k-sp-3); margin: 0 0 var(--k-sp-4); }
+  .sheet-close { grid-column: 3; justify-self: end; width: var(--k-touch); padding: 0; }
+  .sheet-acts { flex: 0 0 auto; display: flex; gap: var(--k-sp-3); margin: 0 0 var(--k-sp-3); overflow-x: auto; scrollbar-width: none; }
   .sheet-acts:empty { display: none; }
-  .sheet-acts > .btn, .sheet-acts > .form-done { flex: 1 1 auto; }
+  .sheet-acts > .btn, .sheet-acts > .form-done { flex: 0 0 auto; }
   .sheet-acts > .form-done { display: inline-flex; align-items: center; min-height: var(--k-touch); }
-  .more-tabs { position: sticky; top: var(--k-touch); z-index: 1; background: var(--k-surface); }
+  .more-tabs { margin-bottom: var(--k-sp-3); }
+  .more-foot { padding-bottom: var(--k-sp-2); }
+  .more-foot .btn { min-height: var(--k-touch); }
 }

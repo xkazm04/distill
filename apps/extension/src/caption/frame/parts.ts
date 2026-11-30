@@ -1,19 +1,20 @@
-// Round 5, r5-02: More in four parts plus What was removed, one small tab row, and which part opens first. U-04
-// (owner D3, 2026-11-29): no part is remembered per site any more. Every demo page shares one origin, so one click on
-// What was removed made every later page open there instead of on its best part; More now always opens on the part
-// with the most to say, and a chip still opens its own part. Tested in parts.test.ts.
+// Round 5, r5-02: More in parts behind one small tab row, and which part opens first. U-04 (owner D3, 2026-11-29): no
+// part is remembered per site any more. Every demo page shares one origin, so one click on What was removed made every
+// later page open there instead of on its best part; More now always opens on the part with the most to say, and a chip
+// still opens its own part. U-51 (owner D2, 2026-11-29): four parts, not five: This page (ask, gist, facts), To do
+// (actions and contacts, the form, tours), Check (claims) and Changes (what Distill did here: the removed list first,
+// then the switches that were Settings). Tested in parts.test.ts.
 
 /** The parts of More, in tab order. */
-export type Part = "page" | "do" | "check" | "settings" | "removed";
-export const PARTS: readonly Part[] = ["page", "do", "check", "settings", "removed"];
+export type Part = "page" | "do" | "check" | "changes";
+export const PARTS: readonly Part[] = ["page", "do", "check", "changes"];
 
-/** The tab's words; `short` at phone width, where five tabs share 360 px. */
+/** The tab's words; `short` at phone width, where the four tabs share 320 px. */
 export const PART_LABEL: Record<Part, { long: string; short: string }> = {
   page: { long: "This page", short: "Page" },
-  do: { long: "Do", short: "Do" },
+  do: { long: "To do", short: "To do" },
   check: { long: "Check", short: "Check" },
-  settings: { long: "Settings", short: "Settings" },
-  removed: { long: "What was removed", short: "Removed" },
+  changes: { long: "Changes", short: "Changes" },
 };
 
 export const isPart = (v: unknown): v is Part => typeof v === "string" && (PARTS as readonly string[]).includes(v);
@@ -35,8 +36,8 @@ export interface PartSignals {
   formOrLetter: boolean;
 }
 
-/** The part with the most to say: Check when claims were found on an article; Do on a form or letter with things to
- *  do; otherwise This page. */
+/** The part with the most to say: Check when claims were found on an article; To do on a form or letter with things
+ *  to do; otherwise This page. */
 export function defaultPart(s: PartSignals): Part {
   if (s.article && (s.claims > 0 || s.claimsComing)) return "check";
   if (s.formOrLetter && (s.actions > 0 || s.actionsComing)) return "do";
@@ -44,12 +45,12 @@ export function defaultPart(s: PartSignals): Part {
 }
 
 /**
- * The part to show: the default when it has something in it, else the first part with something in it (What was
- * removed always has: its count and the Distill links).
+ * The part to show: the default when it has something in it, else the first part with something in it (Changes
+ * nearly always has: the switches).
  */
 export function pickPart(filled: readonly Part[], preferred: Part): Part {
   if (filled.includes(preferred)) return preferred;
-  return PARTS.find((p) => filled.includes(p)) ?? "removed";
+  return PARTS.find((p) => filled.includes(p)) ?? "changes";
 }
 
 /** The next tab for a key on the tab row (arrows wrap; Home and End go to the ends), or null for any other key. */

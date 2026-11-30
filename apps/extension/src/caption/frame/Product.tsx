@@ -56,7 +56,7 @@ export function ProductSection(_props: { report: CleanReport; setReport: (r: Cle
   );
 
   return (
-    <Section id="cap-product-h" title="This product" testid="cap-product" className="product">
+    <Section id="cap-product-h" title={<>This product <span className="chip sm" data-src="none" title="Read from the page on this device, no AI.">No AI</span></>} testid="cap-product" className="product">
       {facts.name && <p className="product-name" data-testid="cap-product-name">{facts.name}</p>}
       {main.length > 0 && <Facts className="product-card">{main.map(row)}</Facts>}
       {specs.length > 0 && (
@@ -65,7 +65,7 @@ export function ProductSection(_props: { report: CleanReport; setReport: (r: Cle
           <Facts className="product-card">{specs.map(row)}</Facts>
         </details>
       )}
-      <Note>Read from the page on this device, no AI.</Note>
+
     </Section>
   );
 }

@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import type { CleanReport, ConsentOutcome } from "../../messages";
 import { consentWanted, loadConsentPrefs, saveConsentPrefs, type ConsentPrefs } from "../consent";
 import { siteName, siteOrigin } from "../sites";
-import { Note, Section, Switch } from "./kit";
+import { SetItem, SetRow, Switch } from "./kit";
+
+/** U-55: what happened, as the row's quiet state (WHAT says it whole, in the state's title). */
+const STATE: Record<ConsentOutcome, string> = { rejected: "rejected here", hidden: "only hidden", none: "no banner", off: "only hidden" };
 import { send } from "./send";
 
 const WHAT: Record<ConsentOutcome, string> = {
@@ -61,14 +64,21 @@ export function ConsentSection(props: { report: CleanReport; setReport: (r: Clea
   const setEverywhere = (on: boolean) => change({ ...prefs, on });
 
   const outcome = report.consent;
+  // U-55: rows of the Changes list (one cell): the switch for this site with what happened as its quiet state (the
+  // whole story in its title), then every site. "Never presses Accept" stays in the switch's title (consent law).
   return (
-    <Section id="cap-consent-h" title="Cookie banners" testid="cap-consent-section" className="k-switches">
-      <Switch checked={here} disabled={busy} onChange={(on) => void setHere(on)} testid="cap-consent"
-        label={`Reject cookies for me${origin ? ` on ${siteName(origin)}` : ""}`}
-        title={'Distill presses the banner\'s own "Reject all" or "Only necessary". Never Accept.'} />
-      {origin && <Switch checked={everywhere} disabled={busy} onChange={(on) => void setEverywhere(on)} label="On every site" testid="cap-consent-all" />}
-      {outcome && <Note testid="cap-consent-note" attrs={{ "data-outcome": outcome }}>{WHAT[outcome]}</Note>}
-      <Note>Kept on this device only. Distill never presses Accept.</Note>
-    </Section>
+    <SetItem testid="cap-consent-section" acted={outcome === "rejected" || outcome === "hidden"}>
+      <SetRow state={outcome ? STATE[outcome] : undefined} stateTestid="cap-consent-note" stateTitle={outcome ? WHAT[outcome] : undefined}
+        stateAttrs={{ "data-outcome": outcome }}>
+        <Switch checked={here} disabled={busy} onChange={(on) => void setHere(on)} testid="cap-consent"
+          label={`Reject cookies for me${origin ? ` on ${siteName(origin)}` : ""}`}
+          title={'Distill presses the banner\'s own "Reject all" or "Only necessary". Never Accept. Kept on this device only.'} />
+      </SetRow>
+      {origin && (
+        <SetRow>
+          <Switch checked={everywhere} disabled={busy} onChange={(on) => void setEverywhere(on)} label="On every site" testid="cap-consent-all" />
+        </SetRow>
+      )}
+    </SetItem>
   );
 }

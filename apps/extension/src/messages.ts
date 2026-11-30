@@ -108,6 +108,9 @@ export type ContentRequest =
   | { type: "distill:caption:markActions"; on: boolean }
   /** From the caption: scroll to one action's words and flash them (r3-09). */
   | { type: "distill:caption:showAction"; id: string }
+  /** From the caption (U-57, D4): which of More's lists is shown now, so the page draws their quiet marks only then:
+   *  the claims' lines while the claims show, the things to do's lines while those show. Both false when More closes. */
+  | { type: "distill:caption:marksFor"; claims: boolean; actions: boolean }
   // ---- spark universal-core, round 4 ----
   /** From the caption: a form's own words to translate (labels, hints, placeholders, options, buttons), never a value
    *  and never an error message (r4-04). Ids `f0...`. */
@@ -132,6 +135,16 @@ export type ContentRequest =
   | { type: "distill:caption:showProduct"; id: string }
   /** From the caption: one step of a tour, highlighted and scrolled to; null ends the tour (r4-08). */
   | { type: "distill:caption:tour"; step: TourStep | null };
+
+/** U-50 (owner D1): the strip's "Guide me in English" asks the side panel to open on Fill a form. The request is kept in
+ *  chrome.storage.session under this key (no page content, no value): the panel reads it when it opens, follows it
+ *  while it is open, and removes it once followed. */
+export const PANEL_VIEW_KEY = "distill:panel:view";
+export interface PanelViewRequest { view: "wayfill"; tabId: number; at: number }
+export function isPanelViewRequest(v: unknown): v is PanelViewRequest {
+  const x = v as Partial<PanelViewRequest> | null;
+  return !!x && x.view === "wayfill" && typeof x.tabId === "number" && typeof x.at === "number";
+}
 
 /** A tour step (r4-08): something Distill already found on the page, by its own id. */
 export type TourStep =
@@ -312,6 +325,7 @@ export interface ContentReplies {
   "distill:caption:actions": ActionItem[];
   "distill:caption:markActions": { marked: number };
   "distill:caption:showAction": { found: boolean };
+  "distill:caption:marksFor": { ok: true };
   // round 4
   "distill:caption:formText": TextBlock[];
   "distill:caption:formTranslated": { applied: number };

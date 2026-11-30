@@ -40,7 +40,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function useFormFields(report: CleanReport | null): number {
   const p = useProgress();
   const ready = report !== null;
-  useEffect(() => { if (ready && latest === undefined) void refresh(); }, [ready]);
+  useEffect(() => {
+    if (!ready) return;
+    if (latest === undefined) void refresh();
+    // Counted again whenever the strip gets focus back (the person may have typed in the page meanwhile), also while
+    // the row offers Guide me instead of the count (U-50): More's Form section shows it.
+    const onFocus = () => { if (latest) void refresh(); };
+    addEventListener("focus", onFocus);
+    return () => removeEventListener("focus", onFocus);
+  }, [ready]);
   return p?.fields ?? 0;
 }
 
@@ -84,7 +92,7 @@ export function FormCheckSection(props: { report: CleanReport }) {
       <p className="k-line">{p.filled} of {plural(p.fields, "field", "fields")} filled.{required && <> {required}</>}</p>
       {p.errors > 0 && <p className="k-line form-errors">The page shows {plural(p.errors, "error", "errors")}.</p>}
       {p.filled < p.fields && <button type="button" className="btn quiet" onClick={() => void next()}>Go to the next empty field</button>}
-      <Note>Counted on this device: whether each field is filled, never what is in it.</Note>
+      <Note>Counts filled fields, never what is in them.</Note>
     </Section>
   );
 }

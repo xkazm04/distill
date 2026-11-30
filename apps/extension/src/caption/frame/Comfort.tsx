@@ -2,7 +2,7 @@
 // person can turn it back on.
 import { useState } from "react";
 import type { CleanReport } from "../../messages";
-import { Note, Section, Switch } from "./kit";
+import { SetItem, SetRow, Switch } from "./kit";
 import { send } from "./send";
 
 /** How many parts of the page the layer changes when on. Kept for the frame's life: off, the report says 0. */
@@ -25,10 +25,12 @@ export function ComfortSection(props: { report: CleanReport; setReport: (r: Clea
       setBusy(false);
     }
   };
+  // U-55: one row of the Changes list; how much it changes is the row's quiet state.
   return (
-    <Section id="cap-comfort-h" title="Reading" testid="cap-comfort-section" className="k-switches">
-      <Switch checked={on} disabled={busy} onChange={(next) => void toggle(next)} label="Easier to read" testid="cap-comfort" />
-      <Note>Easier-to-read text on {known === 1 ? "1 part" : `${known} parts`} of the page</Note>
-    </Section>
+    <SetItem testid="cap-comfort-section" acted={on}>
+      <SetRow state={known === 1 ? "1 part" : `${known} parts`} stateTitle={`Easier-to-read text on ${known === 1 ? "1 part" : `${known} parts`} of the page`}>
+        <Switch checked={on} disabled={busy} onChange={(next) => void toggle(next)} label="Easier to read" testid="cap-comfort" />
+      </SetRow>
+    </SetItem>
   );
 }

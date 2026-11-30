@@ -7,9 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findClaimCandidates, parseClaims, prompts, schemas, type Claim, type ClaimWhy, type InferenceSource } from "@distill/engine";
 import type { CleanReport, TextBlock } from "../../messages";
-import { ClaimCheck, useChecks } from "./ClaimCheck";
-import { MarksKey } from "./MarksKey";
-import { ActionRow, Empty, Failed, Note, Rows, Section, sentence, ShowMe, Waiting } from "./kit";
+import { ClaimCheck, ClaimVerdict, useChecks } from "./ClaimCheck";
+import { ActionRow, Failed, Note, Rows, Section, sentence, ShowMe, Waiting } from "./kit";
 import { articleLike, firstPart, useMainText } from "./mainText";
 import { canRunTask, retryHelps, runTask } from "./runTask";
 import { send } from "./send";
@@ -151,13 +150,7 @@ export function ClaimsSection(props: { report: CleanReport; claims: ClaimsState 
       </Section>
     );
   }
-  if (state.phase === "none" && state.noModel) {
-    return (
-      <Section id="cap-claims-h" title="Claims to check" testid="cap-claims" className="claims" attrs={{ "data-phase": "none" }}>
-        <Empty>Finding the claims worth checking needs an AI model, and none can run here.</Empty>
-      </Section>
-    );
-  }
+  // U-52 (EF-10): with no model there is nothing to show; More's footer says the AI is off, once.
   if (state.phase !== "ready") return null;
 
   const show = async (c: Claim) => {
@@ -168,16 +161,21 @@ export function ClaimsSection(props: { report: CleanReport; claims: ClaimsState 
   return (
     <Section id="cap-claims-h" title="Claims to check" count={state.claims.length} testid="cap-claims" className="claims"
       attrs={{ "data-phase": "ready", "data-src": state.source }}>
-      {state.source && <Note className="claims-where" testid="cap-claims-where">{whereWords(state.source)}. Underlined on the page.</Note>}
-      <MarksKey kind="claims" />
+      {/* where it ran (the law); U-53/D4: no legend, the claims are underlined on the page only while Check shows */}
+      {state.source && <Note className="claims-where" testid="cap-claims-where">{whereWords(state.source)}.</Note>}
       <Rows ordered className="claims-list">
         {state.claims.map((c) => (
-          <ActionRow key={c.id} testid="cap-claim" attrs={{ "data-why": c.why }} icon="claim" kind={WHY[c.why]} text={c.text} textClass="claim-text"
+          // U-63 (EF-15): the Check button beside the claim; its verdict UNDER it, across the full width. Every row had the
+          // same magnifier icon, so none.
+          <ActionRow key={c.id} testid="cap-claim" attrs={{ "data-why": c.why }} kind={WHY[c.why]} text={c.text} textClass="claim-text"
             acts={<>
               <ShowMe onClick={() => void show(c)} label={`Show me: ${c.text.slice(0, 60)}`} testid="cap-claim-show" />
               <ClaimCheck claim={c} checks={checks} />
             </>}
-            after={gone === c.id ? <span className="note">That sentence is no longer on the page.</span> : undefined} />
+            after={<>
+              <ClaimVerdict claim={c} checks={checks} />
+              {gone === c.id && <span className="note">That sentence is no longer on the page.</span>}
+            </>} />
         ))}
       </Rows>
       {state.dropped > 0 && <Note testid="cap-claims-dropped">{state.dropped === 1 ? "1 of the AI's answers was" : `${state.dropped} of the AI's answers were`} left out: not a sentence of this page it was given, or said twice.</Note>}
