@@ -1,7 +1,7 @@
 // Round 5, r5-02 and r5-08: More in parts behind one small tab row, and on a phone a bottom sheet with a handle. Only
 // parts with something in them get a tab: every part is rendered (the hidden ones with `hidden`), and a part whose
 // panel holds no section has none. Which part opens: parts.ts.
-// U-51 (owner D2): four parts; the body has ONE height, min(45% of the window, 360 px), and scrolls inside, so the tab
+// U-51 (owner D2): four parts; the body has ONE height, min(60% of the window, 480 px), and scrolls inside, so the tab
 // row never moves and no part scrolls through blank space (the tallest-so-far freeze is gone). A slim footer, the same
 // on every tab, holds the model state, Open side panel and Close Distill (`foot`). U-61: on a phone the sheet's chrome
 // is a grip, Original and a 44 px close icon; the strip's own row hides while the sheet is open. U-65: a chip opens its
@@ -22,8 +22,8 @@ export const SHEET_FULL = 0.92;
 const SNAP_FULL = 0.8;
 const SNAP_CLOSE = 0.3;
 /** U-51: More's body is this tall at most (px), and never more than BODY_SHARE of the window. */
-export const BODY_MAX = 360;
-export const BODY_SHARE = 0.45;
+export const BODY_MAX = 480;
+export const BODY_SHARE = 0.6;
 
 /** The body's one height for a window `win` px tall (0: not known yet). */
 export function bodyHeight(win: number): number {

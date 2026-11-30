@@ -81,7 +81,7 @@ test("loose end 1: More open and clamped at 1280 px - the strip's row sits on th
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByTestId("cap-more")).toBeVisible();
   await expect(frame.getByTestId("cap-gist")).toHaveAttribute("data-phase", "ready");
-  // Every part, so More is held at its cap (45% of the window) and scrolls inside: the row stays on the bottom edge.
+  // Every part, so More is held at its cap (60% of the window) and scrolls inside: the row stays on the bottom edge.
   for (const tab of await frame.getByRole("tab").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? ""))) {
     await chooseTab(frame, tab);
     await page.waitForTimeout(300);
@@ -92,5 +92,5 @@ test("loose end 1: More open and clamped at 1280 px - the strip's row sits on th
     // a line of the page's text showed under the row (Aktuálně, r5-02's pictures).
     expect(opened.gap, `${tab}: ${JSON.stringify(opened)}`).toBeLessThan(0.5);
   }
-  expect((await dock(page, frame)).height).toBeGreaterThan(400); // clamped at 45% of 900
+  expect((await dock(page, frame)).height).toBeGreaterThan(500); // clamped at 60% of 900 (540 px)
 });

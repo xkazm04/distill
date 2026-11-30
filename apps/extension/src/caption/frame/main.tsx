@@ -79,8 +79,8 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
     if (!el || share !== null) return;
     let last = 0;
     // The height the strip wants is its natural height: U-51, More's body counted at its one height even while the page
-    // side has squeezed it. The page side clamps it (at most 45% of the window); when it does, More's own max height
-    // squeezes the body (the tab row, the footer and the row with More and Original always stay on screen).
+    // side has squeezed it. The page side clamps it (at most 45% of the window, 60% with More open); when it does, More's
+    // own max height squeezes the body (the tab row, the footer and the row with More and Original always stay on screen).
     const measure = () => {
       const more = el.querySelector<HTMLElement>(".more");
       const body = more?.querySelector<HTMLElement>(".more-body");
@@ -88,9 +88,10 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
       const squeezed = body && want ? Math.max(0, want - body.getBoundingClientRect().height) : 0;
       const natural = Math.ceil(el.getBoundingClientRect().height + squeezed);
       if (body) for (const c of Array.from(body.children)) ro.observe(c);
-      if (natural === last) return;
-      last = natural;
-      void send<"distill:caption:size">({ type: "distill:caption:size", height: natural }).then(({ height, win: w }) => {
+      const ask = natural * 2 + (more ? 1 : 0);
+      if (ask === last) return;
+      last = ask;
+      void send<"distill:caption:size">({ type: "distill:caption:size", height: natural, ...(more ? { more: true } : {}) }).then(({ height, win: w }) => {
         win.current = w;
         onWin(w);
         if (!more?.isConnected) return;
@@ -105,7 +106,15 @@ function useReportHeight(ref: React.RefObject<HTMLElement | null>, sheet: { shar
     // Only once the fonts are in: a height measured in the fallback font is a jump the page would see.
     let live = true;
     void document.fonts.ready.then(() => { if (live) ro.observe(el); });
-    return () => { live = false; ro.disconnect(); };
+    // The page side clamps the frame again when its window gets shorter: ask once more (one frame later, coalesced), so
+    // the reply's window height sets More's body and its max height for the new window.
+    let again = 0;
+    const onFrameResize = () => {
+      if (again) return;
+      again = requestAnimationFrame(() => { again = 0; if (live) { last = 0; measure(); } });
+    };
+    addEventListener("resize", onFrameResize);
+    return () => { live = false; ro.disconnect(); removeEventListener("resize", onFrameResize); cancelAnimationFrame(again); };
   }, [ref, share, onWin]);
 }
 

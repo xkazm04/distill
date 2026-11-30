@@ -22,8 +22,9 @@ export function readProductFacts(doc: Document): ProductRead | null {
   if (!facts) return null;
   const win = doc.defaultView;
   if (!win) return facts;
-  // More, which asks for these facts, takes up to 45% of the window once open: only the part above it counts.
-  const floor = Math.min(noteFloor(doc, win, 64), win.innerHeight * 0.55);
+  // More, which asks for these facts, takes up to 60% of the window once open (page.ts STRIP_MORE_SHARE): only the part
+  // above it counts.
+  const floor = Math.min(noteFloor(doc, win, 64), win.innerHeight * 0.4);
   const onScreen = [...next].filter(([, el]) => inView(el, floor)).map(([id]) => id);
   return onScreen.length ? { ...facts, onScreen } : facts;
 }

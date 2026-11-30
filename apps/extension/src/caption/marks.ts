@@ -74,6 +74,21 @@ export function noteFloor(doc: Document, win: Window, room: number): number {
   return win.innerHeight - room;
 }
 
+/**
+ * Show me: words at `r` (window coordinates) into the upper third of the window, unless they are in sight already: in
+ * the top half and above Distill's strip as drawn now. With More open the strip takes up to 60% of the window, so the
+ * words then land just above it when the third is under it.
+ */
+export function bringAboveStrip(doc: Document, r: DOMRect): void {
+  const win = doc.defaultView;
+  if (!win) return;
+  const floor = Math.min(win.innerHeight * 0.5, noteFloor(doc, win, 64));
+  if (r.top >= 8 && r.bottom <= floor) return;
+  const at = Math.max(8, Math.min(win.innerHeight / 3, floor - Math.min(r.height, floor / 2) - 16));
+  const instant = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  win.scrollTo({ top: Math.max(0, r.top + win.scrollY - at), behavior: instant ? "auto" : "smooth" });
+}
+
 /** A note `h` tall: below the words (`below`, their bottom plus the gap) when it fits above `floor`, else above them
  *  (`above`, their top less the gap), and never lower than `floor` nor above the window's top. */
 export function noteTop(below: number, above: number, h: number, floor: number): number {

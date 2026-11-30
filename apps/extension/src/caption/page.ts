@@ -46,6 +46,9 @@ export const OPEN = "data-distill-caption";
 export const STRIP_MIN = 46;
 /** The strip never takes more than this share of the window, whatever it holds. */
 export const STRIP_MAX_SHARE = 0.45;
+/** With More open (a wide strip) the strip may take this share instead, so More's body has room to read (it asks for
+ *  min(60% of the window, 480 px) and gives way to fit this); 40% of the page stays in sight above it. */
+export const STRIP_MORE_SHARE = 0.6;
 /** r5-08: on a phone (the window at most this wide) More is a bottom sheet, up to this share of the window when full;
  *  the rest of the page stays in sight above it, so the page is never covered whole. */
 export const SHEET_MAX_WIDTH = 560;
@@ -79,6 +82,10 @@ interface State {
   href: string;
   /** Stay clean changed the page and what depends on its layout has not followed yet (follow). */
   stale: boolean;
+  /** What the frame asked for last (resize): asked again when the window's height changes, so the cap follows it. */
+  asked?: { height: number; sheet?: number; more?: boolean };
+  /** The window's resize listener that does that. */
+  refit?: () => void;
 }
 
 let state: State | null = null;
@@ -157,6 +164,13 @@ export function open(doc: Document, tabId: number): void {
   doc.documentElement.setAttribute(OPEN, "");
   state = { tabId, host, frame, spacer, style, report: null, removed: new Map(), ctx: null, unwatch: () => undefined, href: "", stale: false };
   sight = newSight(doc.defaultView ?? window);
+  // A shorter window clamps the strip again at once (its frame then measures anew, since its own height changed).
+  const view = doc.defaultView;
+  if (view) {
+    const refit = () => { const a = state?.asked; if (a) resize(a.height, view, a.sheet, true, a.more); };
+    state.refit = refit;
+    view.addEventListener("resize", refit);
+  }
   // Clean starts now, while the strip's frame loads, instead of when the frame asks for it: the frame's request then
   // gets the running (or finished) Clean. Measured on the live sites (round-1 gaps, GB): Deník 1.8 -> 1.0 s and YouTube
   // 2.4 -> 1.6 s from the click to the first-sight line.
@@ -201,6 +215,7 @@ export function close(doc: Document): void {
   doc.documentElement.removeAttribute(ORIGINAL);
   doc.documentElement.removeAttribute(UNLOCK);
   doc.documentElement.removeAttribute(OPEN);
+  if (state.refit) doc.defaultView?.removeEventListener("resize", state.refit);
   state.host.remove();
   state.spacer.remove();
   state.style.remove();
@@ -213,11 +228,12 @@ export function close(doc: Document): void {
  *  r5-08: on a phone More is a bottom sheet that asks for a share of the window (`sheet`), half or full, at most
  *  SHEET_MAX_SHARE so a strip of the page stays in sight. While a finger drags it (`drag`) the height follows without
  *  easing; under reduced motion it never eases. */
-export function resize(height: number, win: Window, sheet?: number, drag?: boolean): number {
+export function resize(height: number, win: Window, sheet?: number, drag?: boolean, more?: boolean): number {
   if (!state) return 0;
+  state.asked = { height, sheet, more };
   const h = Math.round(sheet !== undefined && win.innerWidth <= SHEET_MAX_WIDTH
     ? Math.max(STRIP_MIN, Math.min(win.innerHeight * sheet, win.innerHeight * SHEET_MAX_SHARE))
-    : Math.max(STRIP_MIN, Math.min(height, win.innerHeight * STRIP_MAX_SHARE)));
+    : Math.max(STRIP_MIN, Math.min(height, win.innerHeight * (more ? STRIP_MORE_SHARE : STRIP_MAX_SHARE))));
   state.host.style.setProperty("transition", drag || (sheet !== undefined && reducedMotion()) ? "none" : HOST_TRANSITION, "important");
   state.host.style.setProperty("height", `${h}px`, "important");
   state.spacer.style.setProperty("height", `${h}px`, "important");

@@ -27,11 +27,12 @@
   visibility: hidden; pointer-events: none; }
 
 /* ---- More: the tab row, ONE body height, the footer (U-51) ---- */
-/* The tab row and the footer keep their size; the body has its one height (--more-body, min(45% of the window, 360 px),
-   set from main.tsx) and scrolls inside. When the page side clamps the strip, More's own max height shrinks the body only. */
+/* The tab row and the footer keep their size; the body has its one height (--more-body, min(60% of the window, 480 px),
+   set from main.tsx) and scrolls inside. When the page side clamps the strip (60% of the window with More open), More's
+   own max height shrinks the body only: on a short window the body gives way, never the row, the tabs or the footer. */
 .more { display: flex; flex-direction: column; overflow: hidden; }
 .more-tabs, .more-foot { flex: 0 0 auto; }
-.more-body { flex: 0 1 auto; min-height: 0; height: var(--more-body, 360px); overflow: auto; overscroll-behavior: contain; }
+.more-body { flex: 0 1 auto; min-height: 0; height: var(--more-body, 480px); overflow: auto; overscroll-behavior: contain; }
 
 /* ---- the tab row (r5-02) ---- */
 .more-tabs { display: flex; gap: var(--k-sp-1); margin: 0 0 var(--k-sp-4); border-bottom: 1px solid var(--k-quiet);

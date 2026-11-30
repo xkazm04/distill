@@ -817,7 +817,10 @@ keyboard works it through the buttons and ArrowUp / ArrowDown on the handle. The
 (`distill:caption:size` carries `sheet` and `drag`, and answers the window's height); `page.ts` sizes it up to
 `SHEET_MAX_SHARE` (0.92) and drops the height easing while a finger drags and under reduced motion. Every button, link,
 tab and switch is at least 44 x 44 px there (the AI chip is 44 px tall with its pill drawn inside). Desktop keeps More
-above the row and the 45% cap.
+above the row. The strip's cap is 45% of the window, and 60% while More is open (`STRIP_MORE_SHARE`; the frame's
+`distill:caption:size` carries `more`): More's body has one height, min(60% of the window, 480 px), scrolls inside,
+and on a short window gives way first, so the tabs, the footer and the row stay on screen. Show me then brings its words
+just above the strip (`marks.ts` `bringAboveStrip`), and This product counts a fact as in view only above 40%.
 
 Tests: `frame/parts.test.ts`, `frame/lineParts.test.ts`, and `e2e/caption-parts.spec.ts` on the demo page
 `caption-parts.html` (an article with clutter, a cookie banner with its own reject, claims, an old byline updated

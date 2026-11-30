@@ -41,7 +41,7 @@ export type ContentRequest =
   /** From the caption: the strip's content is this tall now (px). The page side clamps it and reserves the space.
    *  r5-08: on a phone More is a bottom sheet: `sheet` is the share of the window it asks for (half, full, or where a
    *  finger holds it; `drag` while the finger moves, so the frame follows without easing). */
-  | { type: "distill:caption:size"; height: number; sheet?: number; drag?: boolean }
+  | { type: "distill:caption:size"; height: number; sheet?: number; drag?: boolean; more?: boolean }
   /** From the caption: close Distill on this page; everything it changed goes back. */
   | { type: "distill:caption:close" }
   // ---- spark universal-core, round 1 (docs/caption.md, "Round 1") ----

@@ -128,14 +128,23 @@ test("more: ONE body height on every tab, scrolling inside; the tab row and the 
     return { tabs: Math.round(tabsBox?.y ?? -1), body: Math.round(body?.height ?? -1), foot: Math.round(foot?.y ?? -1), host: await hostHeight(page) };
   };
   const first = await boxes();
-  expect(first.body).toBeGreaterThan(80);
-  expect(first.body).toBeLessThanOrEqual(360);
-  expect(first.host).toBeLessThanOrEqual(Math.round(900 * 0.45) + 1);
+  // Room to read: more than the old 45% cap's 270 px at 1280 x 900, at most 480 px, the strip within 60% of the window.
+  expect(first.body).toBeGreaterThan(360);
+  expect(first.body).toBeLessThanOrEqual(480);
+  expect(first.host).toBeLessThanOrEqual(Math.round(900 * 0.6) + 1);
   for (const t of await tabs(frame)) {
     await frame.getByTestId(`cap-tab-${t}`).click();
     await settled(page);
     expect(await boxes(), `tab ${t}`).toEqual(first);
   }
+  // A short window: the strip stays within its 60%, the body gives way, the tabs, the footer and the row stay on screen.
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await settled(page);
+  await expect.poll(() => hostHeight(page)).toBeLessThanOrEqual(Math.round(560 * 0.6) + 1);
+  const short = await boxes();
+  expect(short.body).toBeGreaterThan(80);
+  expect(short.body).toBeLessThan(first.body);
+  for (const id of ["cap-tabs", "cap-more-foot", "cap-original"]) await expect(frame.getByTestId(id)).toBeInViewport();
 });
 
 test("more in parts: a form that asks things of the reader opens on Do; a page with neither opens on This page", async ({ distill }) => {
@@ -361,5 +370,5 @@ test("phone: reduced motion - the sheet changes size without easing; desktop kee
   await frame.getByTestId("cap-more-btn").click();
   await expect(frame.getByTestId("cap-more")).not.toHaveAttribute("data-sheet", /./);
   await expect(frame.getByTestId("cap-sheet-grip")).toBeHidden();
-  expect(await hostHeight(tab.page)).toBeLessThanOrEqual(Math.round(900 * 0.45));
+  expect(await hostHeight(tab.page)).toBeLessThanOrEqual(Math.round(900 * 0.6));
 });
