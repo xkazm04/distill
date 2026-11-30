@@ -25,7 +25,7 @@ const err = (e: unknown, code: string, fallback: string): { ok: false; error: To
 export const STALE_FOR_AGENT = "The form on the page is not the one you read (the page changed). Read it again with wayfill_schema, then propose again.";
 /** Person-facing. */
 export const STALE_FOR_PERSON = "The page changed after the helper made this suggestion, so nothing was filled in. You can reject it; the helper can read the new page and suggest again.";
-const NO_GUIDE = 'The step-by-step guide is not open. The person opens "Fill a form" in Distill to start it.';
+const NO_GUIDE = 'The step-by-step guide is not open. The person opens Fill in Distill to start it.';
 export const STALE_PAGE_FOR_AGENT = "The page changed since you read it. Call page_actions again, then propose again.";
 export const STALE_CLICK_FOR_PERSON = "The page changed after your agent asked, so nothing was clicked. You can reject it; your agent can look at the new page and ask again.";
 const NO_ACTIONS = "This page cannot list what can be clicked.";

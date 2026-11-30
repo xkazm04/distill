@@ -8,7 +8,7 @@ import hero768 from "./brand/assets/hero-768.webp";
 import hero1280 from "./brand/assets/hero-1280.webp";
 import hero1920 from "./brand/assets/hero-1920.webp";
 
-/** What an example does, as the verb on its card (the view it opens: Read, Fill a form, New layout, Agent). */
+/** What an example does, as the verb on its card (the view it opens: Read, Fill, Layout, Agent). */
 const GO: Record<string, string> = { focus: "Read it", wayfill: "Fill it in", recast: "See the layout", handrail: "Hand it to your agent" };
 
 /** How it works: one line each. The privacy story is told here, once (values never leave the device: step 3). */

@@ -793,6 +793,8 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--ra
   .wf-card .nav .btn-primary { flex: 1 1 auto; }
   .seg label > span { padding: 0 var(--space-2); }
   .ws-read .ws-toolbar > .ws-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Layout's toolbar stays one row: the kept count folds away (the count left out stays: the validation door's law). */
+  .recast .rc-kept { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 @media (max-width: 480px) {

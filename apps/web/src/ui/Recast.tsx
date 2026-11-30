@@ -226,13 +226,13 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
   );
 
   const note = (n: ReactNode) => <div className="ws-content">{n}</div>;
-  if (!enabled) return <>{note(<p className="notice" role="status">The new layout is switched off in your settings. Here is the focus view.</p>)}{fallback}</>;
-  if (!canAi) return <>{note(<p className="notice" role="status" data-testid="recast-off">A new layout needs AI, which is off here. Here is the focus view.</p>)}{fallback}</>;
+  if (!enabled) return <>{note(<p className="notice" role="status">The Layout view is switched off in your settings. Here is Read.</p>)}{fallback}</>;
+  if (!canAi) return <>{note(<p className="notice" role="status" data-testid="recast-off">The Layout view needs AI, which is off here. Here is Read.</p>)}{fallback}</>;
   if (busy) {
     return (
       <section aria-labelledby="rc-h" className="recast">
         <div className="ws-toolbar">
-          <h2 id="rc-h" className="ws-tool-label">New layout</h2>
+          <h2 id="rc-h" className="ws-tool-label">Layout</h2>
         </div>
         {/* One status line, right above the shape of what is coming (not in the toolbar's far corner). */}
         <div className="ws-content">
@@ -243,7 +243,7 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
     );
   }
   if (error !== null) {
-    const after = asWritten !== undefined ? "Here is the page as written." : "Here is the focus view instead.";
+    const after = asWritten !== undefined ? "Here is the page as written." : "Here is Read instead.";
     return <>{note(<AiProblem error={error} after={after} onRetry={() => setAttempt((n) => n + 1)} />)}{asWritten ?? fallback}</>;
   }
   if (!repair) return null;
@@ -252,7 +252,7 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
       <>
         {note(
           <p className="notice" role="status" data-testid="recast-fallback">
-            Nothing could be shown in the new layout ({repair.dropped} could not be displayed), so here is the focus view.{" "}
+            Nothing could be shown in the Layout view ({repair.dropped} could not be displayed), so here is Read.{" "}
             <button type="button" className="btn btn-sm" onClick={rebuild} data-testid="recast-rebuild">Rebuild the layout</button>
           </p>,
         )}
@@ -266,10 +266,12 @@ export function Recast({ page, enabled, fallback, asWritten, onSource, onSection
   return (
     <section aria-labelledby="rc-h" className="recast">
       <div className="ws-toolbar">
-        <h2 id="rc-h" className="ws-tool-label">New layout</h2>
+        <h2 id="rc-h" className="ws-tool-label">Layout</h2>
         {/* The door's count stays on screen (law): kept sections, and how many were left out. */}
         <span data-testid="recast-count" className="muted">
-          {n} {n === 1 ? "section" : "sections"}{repair.dropped > 0 ? `, ${repair.dropped} left out` : ""}
+          {/* On a phone the kept count folds away so the toolbar stays one row; what was left out always shows. */}
+          <span className="rc-kept">{n} {n === 1 ? "section" : "sections"}{repair.dropped > 0 ? ", " : ""}</span>
+          {repair.dropped > 0 ? `${repair.dropped} left out` : ""}
         </span>
         <span className="ws-grow" />
         {rebuildButton}

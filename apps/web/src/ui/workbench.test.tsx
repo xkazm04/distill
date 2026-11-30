@@ -178,7 +178,7 @@ describe("the quiet sidebar and header", () => {
 });
 
 describe("Read on a page with a form", () => {
-  it("offers the step-by-step guide at the top, and it opens Fill a form", async () => {
+  it("offers the step-by-step guide at the top, and it opens Fill", async () => {
     await mount(new FakeHost());
     const cta = q("read-form-cta")!;
     expect(cta.textContent).toBe("This page has a form.Fill it in step by step");
@@ -354,7 +354,7 @@ describe("pointing at the source in the original", () => {
     expect(block("b2").getAttribute("tabindex")).toBe("0");
   });
 
-  it("Fill a form: every step change locates the step's fields", async () => {
+  it("Fill: every step change locates the step's fields", async () => {
     localStorage.setItem(ORIGINAL_KEY, "beside");
     const host = new PaneHost();
     await mount(host, "wayfill");
@@ -364,7 +364,7 @@ describe("pointing at the source in the original", () => {
     expect(host.locate).toHaveBeenLastCalledWith({ fieldIds: ["mesto"] });
   });
 
-  it("New layout: From the page locates the source block instead of jumping to Read", async () => {
+  it("Layout: From the page locates the source block instead of jumping to Read", async () => {
     localStorage.setItem(ORIGINAL_KEY, "beside");
     const host = new PaneHost();
     await mount(host, "recast");
@@ -396,7 +396,7 @@ describe("pointing at the source in the original", () => {
 });
 
 describe("one way to the original", () => {
-  it("Fill a form has no original button of its own in its toolbar", async () => {
+  it("Fill has no original button of its own in its toolbar", async () => {
     await mount(new PaneHost(), "wayfill");
     expect(el.querySelector(".wayfill .ws-toolbar button:not([data-testid=source-chip])")).toBeNull();
     expect(button("Show original form")).toBeUndefined();
@@ -454,7 +454,7 @@ describe("loading never looks frozen", () => {
     expect(el.querySelector("article.reading.ws-enter")?.textContent).toContain("Open Monday.");
   });
 
-  it("Fill a form and New layout show their skeletons while they are built", async () => {
+  it("Fill and Layout show their skeletons while they are built", async () => {
     runMock.mockImplementation(() => new Promise(() => undefined));
     await mount(new FakeHost(), "wayfill");
     expect(el.querySelector('[data-testid="wayfill-pane"] [data-testid="skeleton"]')).not.toBeNull();
@@ -477,7 +477,7 @@ describe("pointing at the source in the tab (a host without a pane)", () => {
     expect(host.locate).toHaveBeenLastCalledWith({ blockId: "b1" });
   });
 
-  it("Fill a form: every step change locates the step's fields in the tab", async () => {
+  it("Fill: every step change locates the step's fields in the tab", async () => {
     const host = new FakeHost();
     await mount(host, "wayfill");
     expect(host.locate).toHaveBeenLastCalledWith({ fieldIds: ["jmeno"] });
@@ -486,7 +486,7 @@ describe("pointing at the source in the tab (a host without a pane)", () => {
     expect(host.locate).toHaveBeenLastCalledWith({ fieldIds: ["mesto"] });
   });
 
-  it("New layout: From the page locates the source block in the tab and stays in the layout", async () => {
+  it("Layout: From the page locates the source block in the tab and stays in the layout", async () => {
     const host = new FakeHost();
     await mount(host, "recast");
     await act(async () => { el.querySelector<HTMLButtonElement>(".src")!.click(); });
@@ -521,7 +521,7 @@ describe("the page changes under the panel (changeKey)", () => {
     expect(el.textContent).toContain("Parking is behind the building.");
   });
 
-  it("Fill a form keeps its step when the form is the same one", async () => {
+  it("Fill keeps its step when the form is the same one", async () => {
     const host = new LiveHost();
     await show({ host, initialTab: "wayfill", changeKey: 0 });
     await act(async () => { button("Skip")!.click(); });
@@ -536,7 +536,7 @@ describe("the page changes under the panel (changeKey)", () => {
     expect(runMock.mock.calls.filter(([t]) => t === "buildWizard").length).toBe(builds); // no new guide was built
   });
 
-  it("Fill a form offers to start again when the form changed, and then starts at step 1", async () => {
+  it("Fill offers to start again when the form changed, and then starts at step 1", async () => {
     const host = new LiveHost();
     await show({ host, initialTab: "wayfill", changeKey: 0 });
     await act(async () => { button("Skip")!.click(); });
@@ -656,10 +656,10 @@ describe("the narrow form", () => {
     const strip = q("view-strip")!;
     const item = (name: string) => [...strip.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name)!;
     expect(item("Read").getAttribute("aria-current")).toBe("page");
-    await act(async () => { item("Fill a form").click(); });
+    await act(async () => { item("Fill").click(); });
     await settle();
     expect(selected()).toBe("tab-wayfill");
-    expect(item("Fill a form").getAttribute("aria-current")).toBe("page");
+    expect(item("Fill").getAttribute("aria-current")).toBe("page");
     expect(item("Read").getAttribute("aria-current")).toBeNull();
     expect(el.querySelector(".ws-sec-views")).not.toBeNull(); // the sidebar's views, hidden by CSS in the narrow form
   });

@@ -170,9 +170,9 @@ describe("the agent is the AI, through the panel", () => {
   });
 
   it("buildWizard: the form guide built by the agent shows its chip", async () => {
-    // The person opens Fill a form once the helper program is connected (the panel shows Read first).
+    // The person opens Fill once the helper program is connected (the panel shows Read first).
     const { port } = await mount("focus", { agent: true });
-    await click(tabButton("Fill a form"));
+    await click(tabButton("Fill"));
     await settle(() => agentQueue.open().some((t) => t.task === "buildWizard"));
     const task = agentQueue.open().find((t) => t.task === "buildWizard")!;
     expect(task.prompt).not.toContain(SENTINEL);
@@ -298,9 +298,9 @@ describe("the activity trail", () => {
 
 describe("privacy: no Handrail envelope ever contains a typed value", () => {
   it("drives every request with the guide open and values in the page; the sentinel never leaves", async () => {
-    // The person opens Fill a form once the helper program is connected (the panel shows Read first).
+    // The person opens Fill once the helper program is connected (the panel shows Read first).
     const { port } = await mount("focus", { agent: true });
-    await click(tabButton("Fill a form"));
+    await click(tabButton("Fill"));
     await settle(() => agentQueue.open().some((t) => t.task === "buildWizard"));
     // The guide is open with the person's (sentinel) values read from the page.
     act(() => port.emit({ id: "r1", type: "page.read", payload: {} }));

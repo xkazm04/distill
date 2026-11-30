@@ -368,7 +368,7 @@ describe("Recast", () => {
   it("a busy AI shows plain words, Try again, and the focus view; nothing is kept", async () => {
     runMock.mockRejectedValueOnce(new AiError("busy")).mockResolvedValueOnce(layout);
     await render(<Recast page={page()} enabled fallback={<p>focus view here</p>} onSource={() => undefined} />);
-    expect(q("ai-problem")?.textContent).toContain("The AI is busy right now. Try again in a moment. Here is the focus view instead.");
+    expect(q("ai-problem")?.textContent).toContain("The AI is busy right now. Try again in a moment. Here is Read instead.");
     expect(el.textContent).toContain("focus view here");
     await click(q("ai-retry"));
     expect(q("recast-count")).not.toBeNull();

@@ -730,8 +730,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
     return (
       <section aria-labelledby="wf-h" className="wayfill">
         <div className="ws-toolbar">
-          <h2 id="wf-h" className="ws-tool-label">Fill a form</h2>
-          <span role="status" className="muted">Reading the form and making the steps...</span>
+          <h2 id="wf-h" className="ws-tool-label">Fill</h2>
         </div>
         <div className="ws-content"><WizardSkeleton /></div>
       </section>
@@ -985,7 +984,7 @@ export function Wayfill({ host, settings, model, onShowOriginal, onSteps, onStep
         <h2 id="wf-h" className="ws-tool-label wf-title" title={fromGuide ? `${fromGuide.guide.formName.en} (${structure.title})` : structure.title || undefined}>
           {fromGuide ? (
             <>{fromGuide.guide.formName.en}{structure.title && <span className="wf-title-orig" lang={formLang}> {structure.title}</span>}</>
-          ) : <span lang={structure.title ? formLang : undefined}>{structure.title || "Fill a form"}</span>}
+          ) : <span lang={structure.title ? formLang : undefined}>{structure.title || "Fill"}</span>}
         </h2>
         <span className="ws-grow" />
         {filled.length > 0 && saveButton(false)}

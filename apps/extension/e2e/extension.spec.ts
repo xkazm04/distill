@@ -46,7 +46,7 @@ test("form: the no-AI guide fills the real tab", async ({ distill }) => {
   const panel = await distill.openPanel(tab.id);
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText(FORM_TITLE);
 
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await expect(panel.getByTestId("origin-chip")).toHaveText("No AI used");
   await expect(panel.getByTestId("wf-answered")).toHaveText("0 answered");
   // The basic guide uses the form's own (Czech) labels.
@@ -77,7 +77,7 @@ test("form: the no-AI guide fills the real tab", async ({ distill }) => {
 test("framed form: the guide reads and fills a form in a same-origin frame", async ({ distill }) => {
   const tab = await distill.openTab("framed-form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await expect(panel.getByTestId("origin-chip")).toHaveText("No AI used");
   await expect(step(panel).locator("label").first()).toContainText("Jméno");
 
@@ -91,13 +91,13 @@ test("framed form: the guide reads and fills a form in a same-origin frame", asy
   await expect(panel.getByTestId("wf-answered")).toHaveText("1 answered");
 });
 
-test("pricing: New layout falls back to the focus view without AI", async ({ distill }) => {
+test("pricing: Layout falls back to Read without AI", async ({ distill }) => {
   const tab = await distill.openTab("pricing");
   const panel = await distill.openPanel(tab.id);
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText("Plans and pricing - Cloudly storage");
 
-  await pick(panel, /^New layout/);
-  await expect(panel.getByTestId("recast-off")).toHaveText("A new layout needs AI, which is off here. Here is the focus view.");
+  await pick(panel, /^Layout\b/);
+  await expect(panel.getByTestId("recast-off")).toHaveText("The Layout view needs AI, which is off here. Here is Read.");
   const reading = panel.locator("article.reading");
   await expect(reading).toBeVisible();
   expect(await reading.locator("[data-block]").count()).toBeGreaterThan(0);
@@ -193,7 +193,7 @@ test("page change: a single-page app's new content is read again", async ({ dist
 test("form changed: the guide says the form changed under it", async ({ distill }) => {
   const tab = await distill.openTab("form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await expect(step(panel)).toBeVisible();
   await tab.page.evaluate(() => {
     const extra = document.createElement("div");
@@ -206,7 +206,7 @@ test("form changed: the guide says the form changed under it", async ({ distill 
 test("guide kept: a reload of the tab keeps the step and puts the answers back", async ({ distill }) => {
   const tab = await distill.openTab("form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await step(panel).locator("input").first().fill("Jana");
   await step(panel).getByRole("button", { name: "Next" }).click();
   await expect(tab.page.locator("#jmeno")).toHaveValue("Jana");
@@ -221,7 +221,7 @@ test("guide kept: a reload of the tab keeps the step and puts the answers back",
 test("carried over: the next form on the same site gets the same-label answer, marked", async ({ distill }) => {
   const tab = await distill.openTab("form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await step(panel).locator("input").first().fill("Jana");
   await step(panel).getByRole("button", { name: "Next" }).click();
   await expect(tab.page.locator("#jmeno")).toHaveValue("Jana");
@@ -264,7 +264,7 @@ test("page errors: an answer the page rejects shows its error on its step, and n
     });
   });
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await step(panel).locator("input").first().fill("Jana2");
   await step(panel).getByRole("button", { name: "Next" }).click();
   await expect(tab.page.locator("#jmeno")).toHaveValue("Jana2");
@@ -290,7 +290,7 @@ test("page errors: an answer the page rejects shows its error on its step, and n
   await expect(panel.locator("article.reading")).not.toContainText("nesmí obsahovat číslice");
 
   // Fixed on the page: the next reading clears it.
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await tab.page.locator("#jmeno").fill("Jana");
   await tab.page.getByRole("button", { name: "Odeslat žádost" }).click();
   await expect(tab.page.locator("#jmeno-err")).toHaveCount(0);
@@ -304,7 +304,7 @@ test("library guide: the guided demo form at its demo address gets the example g
   distill.context.on("request", (r) => requests.push(r.url()));
   const tab = await distill.openTab("demo/guided-form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
 
   // The library's own label, never an AI chip: the demo guide is an example, and says so.
   await expect(panel.getByTestId("guide-chip")).toHaveText("Example guide");
@@ -346,7 +346,7 @@ test("library guide: the original demo form at its demo address gets no guide - 
   // no model in this browser, the model path says plainly that no AI was used.
   const tab = await distill.openTab("demo/form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await expect(panel.getByTestId("origin-chip")).toHaveText("No AI used");
   await expect(panel.getByTestId("guide-chip")).toHaveCount(0);
   await expect(panel.getByTestId("guide-source")).toHaveCount(0);
@@ -355,7 +355,7 @@ test("library guide: the original demo form at its demo address gets no guide - 
 test("library guide: the guided form at another address is not matched", async ({ distill }) => {
   const tab = await distill.openTab("guided-form");
   const panel = await distill.openPanel(tab.id);
-  await pick(panel, /^Fill a form/);
+  await pick(panel, /^Fill\b/);
   await expect(panel.getByTestId("origin-chip")).toHaveText("No AI used");
   await expect(panel.getByTestId("guide-chip")).toHaveCount(0);
 });
