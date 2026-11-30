@@ -1,5 +1,5 @@
 // The extension host end to end inside the panel: the shared Workspace over a real TabHost, with chrome.tabs mocked.
-// Pointing at a block in Read, every step of Fill a form and a New layout source link each send distill:locate to the
+// Pointing at a block in Read, every step of Fill and a Layout source link each send distill:locate to the
 // tab, because the tab is always beside the panel.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -76,7 +76,7 @@ describe("locate in the extension host", () => {
     expect(last.color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
-  it("Fill a form: each step sends distill:locate for its fields", async () => {
+  it("Fill: each step sends distill:locate for its fields", async () => {
     await mount("wayfill");
     expect(locates().at(-1)?.target).toEqual({ fieldIds: ["jmeno"] });
     const skip = [...el.querySelectorAll("button")].find((b) => b.textContent === "Skip")!;

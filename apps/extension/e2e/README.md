@@ -43,13 +43,13 @@ First time on a machine, if Playwright's Chromium is missing: `npx playwright in
 
 - Read: the panel reads the real page (title, "N blocks read", the article text without the banner, menu and advert),
   and says AI is off.
-- Fill a form: the no-AI guide with the form's own Czech labels; an answer typed in the panel lands in the tab's field,
+- Fill: the no-AI guide with the form's own Czech labels; an answer typed in the panel lands in the tab's field,
   with the filled outline; Back and Next keep the answers.
 - A form in a frame: the demo form embedded in a same-origin iframe (`/framed-form.html`) is read and filled from the
   top frame's content script, with no permission beyond activeTab and scripting; the answer lands in the frame's
   field with the filled outline. (A cross-origin frame is out of reach without host access to its origin; the
   engine skips it.)
-- New layout: without AI it says so and shows the focus view.
+- Layout: without AI it says so and shows the focus view.
 - Tab switch: the panel follows the active tab, both ways.
 - Pages no extension may read (`chrome://`, `about:blank`): "Browser pages cannot be read.", with no button and no error.
 - Access: with the shipped manifest (no host access) the panel shows "Distill needs your OK to read this page." with
@@ -168,7 +168,7 @@ In your own Chrome (138 or newer) with Gemini Nano available (`chrome://on-devic
 2. Open a demo article (the hosted app's `/demo/article.html`), click the Distill icon. The model card at the foot of
    the menu says **Model on this device: ready**.
 3. Read, level **Plain**: the text gets simpler and the chip says **On this device**.
-4. Open the demo form (`/demo/form.html`), **Fill a form**: the steps are in English and the chip says where they ran.
+4. Open the demo form (`/demo/form.html`), **Fill**: the steps are in English and the chip says where they ran.
    The guided demo form (`/demo/guided-form.html`) shows the guide library's **Example guide** instead (no AI ran, so
    no device chip).
 5. Type an answer, press **Check this answer**: the reply's chip says **On this device** (a value never goes to the

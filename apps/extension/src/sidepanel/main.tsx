@@ -2,7 +2,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type Com
 import { createRoot } from "react-dom/client";
 import { guideLibrary, Workspace } from "@distill/web/ui";
 
-/** The Workspace's views (Read, Fill a form, Layout, Agent). */
+/** The Workspace's views (Read, Fill, Layout, Agent). */
 type WorkspaceTab = NonNullable<ComponentProps<typeof Workspace>["initialTab"]>;
 // The guide library, inside this bundle: looking a guide up needs no network at all (guides/README.md).
 import library from "virtual:distill-guides";
@@ -100,7 +100,7 @@ function Panel() {
   }, [port]);
   const connectHelper = useCallback(() => { void requestHelper(port).then(setHelperOk); }, [port]);
 
-  // ---- U-50 (owner D1): the strip's "Guide me in English" asks for Fill a form ------------------------------------
+  // ---- U-50 (owner D1): the strip's "Guide me in English" asks for Fill ------------------------------------
   // The view follows the person's own choice (onTab), so a new ask from the strip always changes it, even back to the
   // same view. Read once when the panel opens, followed while it is open, removed once followed. No page content.
   const [view, setView] = useState<WorkspaceTab | undefined>(undefined);

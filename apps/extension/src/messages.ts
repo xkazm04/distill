@@ -136,7 +136,7 @@ export type ContentRequest =
   /** From the caption: one step of a tour, highlighted and scrolled to; null ends the tour (r4-08). */
   | { type: "distill:caption:tour"; step: TourStep | null };
 
-/** U-50 (owner D1): the strip's "Guide me in English" asks the side panel to open on Fill a form. The request is kept in
+/** U-50 (owner D1): the strip's "Guide me in English" asks the side panel to open on Fill. The request is kept in
  *  chrome.storage.session under this key (no page content, no value): the panel reads it when it opens, follows it
  *  while it is open, and removes it once followed. */
 export const PANEL_VIEW_KEY = "distill:panel:view";

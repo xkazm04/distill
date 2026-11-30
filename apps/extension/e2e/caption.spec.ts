@@ -68,7 +68,7 @@ test("caption: the icon cleans the article in place, says what it did, and every
   await expect(tab.page.locator("nav")).toBeVisible();
 });
 
-test("caption: a Czech form keeps its form, and the strip offers one next step: Guide me in English, which opens the side panel on Fill a form", async ({ distill }) => {
+test("caption: a Czech form keeps its form, and the strip offers one next step: Guide me in English, which opens the side panel on Fill", async ({ distill }) => {
   // Owner D1 (2026-11-30) replaces the 2026-11-21 rule that the strip suggests no next step: on a form in another
   // language than the reader's, the one contextual action is "Guide me in English". It is offered; nothing starts.
   const tab = await distill.openTab("form");
@@ -85,7 +85,7 @@ test("caption: a Czech form keeps its form, and the strip offers one next step: 
   const ask = () => distill.worker.evaluate(async () => (await chrome.storage.session.get("distill:panel:view"))["distill:panel:view"] as { view?: string; tabId?: number } | undefined);
   expect(await ask()).toBeUndefined();
   await guide.click();
-  // The panel is asked for Fill a form on this tab (the request carries nothing else); Chrome opens the panel itself.
+  // The panel is asked for Fill on this tab (the request carries nothing else); Chrome opens the panel itself.
   await expect.poll(async () => (await ask())?.view).toBe("wayfill");
   expect((await ask())?.tabId).toBe(tab.id);
 });

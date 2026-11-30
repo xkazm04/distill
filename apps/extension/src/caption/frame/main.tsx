@@ -2,7 +2,7 @@
 // First sight (U-50): the mark, one sentence saying what Distill did, at most one fact chip (the rest fold into "+n
 // more"), where it ran, at most ONE contextual action, then More and Original. The contextual action is offered, never
 // started: Try again after a failed run, "Guide me in English" on a form in another language (owner D1, 2026-11-30: this
-// replaces the 2026-11-21 rule that the strip suggests no next step; the button opens the side panel on Fill a form),
+// replaces the 2026-11-21 rule that the strip suggests no next step; the button opens the side panel on Fill),
 // Keep <language> while a translation shows, the form's next empty field, or Skip sponsor. Tours still start only when
 // the person asks for one in More (Tours.tsx, r4-08). Plain is a switch in More (This page).
 import { StrictMode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
