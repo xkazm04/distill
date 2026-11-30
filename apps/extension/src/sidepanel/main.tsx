@@ -1,6 +1,9 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { guideLibrary, Workspace } from "@distill/web/ui";
+
+/** The Workspace's views (Read, Fill a form, Layout, Agent). */
+type WorkspaceTab = NonNullable<ComponentProps<typeof Workspace>["initialTab"]>;
 // The guide library, inside this bundle: looking a guide up needs no network at all (guides/README.md).
 import library from "virtual:distill-guides";
 // The Distill style ships the brand fonts, self-hosted (an extension page cannot load remote fonts).
@@ -8,7 +11,7 @@ import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "@fontsource-variable/fredoka/wght.css";
 import "@distill/web/ui/styles.css";
 import "./panel.css";
-import { isPageChanged } from "../messages";
+import { isPageChanged, isPanelViewRequest, PANEL_VIEW_KEY } from "../messages";
 import { checkAccess, type Access } from "./access";
 import { AccessNeeded, BrowserPage } from "./accessView";
 import { tabGuideStore } from "./guideStore";
@@ -97,6 +100,25 @@ function Panel() {
   }, [port]);
   const connectHelper = useCallback(() => { void requestHelper(port).then(setHelperOk); }, [port]);
 
+  // ---- U-50 (owner D1): the strip's "Guide me in English" asks for Fill a form ------------------------------------
+  // The view follows the person's own choice (onTab), so a new ask from the strip always changes it, even back to the
+  // same view. Read once when the panel opens, followed while it is open, removed once followed. No page content.
+  const [view, setView] = useState<WorkspaceTab | undefined>(undefined);
+  useEffect(() => {
+    const follow = (ask: unknown) => {
+      if (!isPanelViewRequest(ask)) return;
+      if (pinned !== undefined && ask.tabId !== pinned) return;
+      setView(ask.view);
+      void chrome.storage.session.remove(PANEL_VIEW_KEY).catch(() => undefined);
+    };
+    void chrome.storage.session.get(PANEL_VIEW_KEY).then((r) => follow(r[PANEL_VIEW_KEY]), () => undefined);
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "session" && changes[PANEL_VIEW_KEY]?.newValue !== undefined) follow(changes[PANEL_VIEW_KEY]?.newValue);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
+  }, [pinned]);
+
   const readable = access?.kind === "ok" ? host : null;
   const { look, setLook, status } = useLook(readable, readKey);
   const lookSetting = <LookSetting look={look} onLook={setLook} status={status} />;
@@ -111,7 +133,7 @@ function Panel() {
   return (
     <>
       <Workspace host={host} handrail={port} refreshKey={readKey} changeKey={changes} guideStore={guideStore} guides={guides}
-        onConnectHelper={helperOk === false ? connectHelper : undefined} />
+        initialTab={view} onTab={setView} onConnectHelper={helperOk === false ? connectHelper : undefined} />
       {lookSetting}
     </>
   );

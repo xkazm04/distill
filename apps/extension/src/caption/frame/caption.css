@@ -58,31 +58,33 @@ button { font: inherit; color: inherit; }
 .chip.sm { min-height: 22px; font-size: var(--k-fs-xs); padding: 0 var(--k-sp-3); gap: var(--k-sp-2); }
 
 /* More: grows upward above the row */
-.more { padding: var(--k-sp-4) 0 var(--k-sp-2); border-bottom: 1px solid var(--k-quiet);
-  max-height: var(--more-max, none); overflow: auto; overscroll-behavior: contain; }
+.more { padding: var(--k-sp-4) 0 var(--k-sp-2); border-bottom: 1px solid var(--k-quiet); max-height: var(--more-max, none); }
 .more h2 { margin: 0 0 var(--k-sp-3); font-family: var(--font-display); font-weight: 600; font-size: var(--k-fs-lg); }
-/* What was removed (r5-02: its own part, on the kit's rows) */
-.k-rows.removed { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 var(--k-sp-5); max-height: 210px; overflow: auto; }
+/* Changes (U-51): what was removed, first, on the kit's rows */
+.k-rows.removed { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 var(--k-sp-5); }
 .removed > .k-row { min-height: var(--k-row); }
 .removed > .k-row.back .k-text { color: var(--muted); }
 .removed > .k-row > .removed-back { justify-self: end; }
 .removed-back { margin: 0; white-space: nowrap; }
-/* U-23: Distill's own controls (the panel, Close, Show everything again) are quiet buttons, one under the other */
-.links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--k-sp-2); }
 .removed-part > .btn { margin-top: var(--k-sp-3); }
 .model { margin: var(--k-sp-3) 0 0; font-size: var(--k-fs-sm); color: var(--muted); }
-.model > .btn { margin-left: var(--k-sp-2); }
 .note { margin: var(--k-sp-3) 0 0; font-size: var(--k-fs-sm); color: var(--muted); }
+/* U-50 (owner D1): the one contextual action on a foreign-language form, "Guide me in English" */
+.guide-btn { flex: 0 0 auto; }
 
-
-/* A phone: two rows. The first line (what Distill did, its chips) and where it ran on top; More and Original below,
-   each half the width. r5-08: every control is at least 44 px to touch; the row's other controls are in the sheet. */
+/* U-60 (EF-12): a phone strip is ONE 56 px row: the mark, the short sentence, the source chip, then More and Original as
+   44 px bordered buttons. r5-08: every control is at least 44 px to touch; the contextual action is in the sheet. */
 @media (max-width: 560px) {
-  .row { flex-wrap: wrap; row-gap: 0; gap: var(--k-sp-3); padding: var(--k-sp-1) 0 var(--k-sp-2); }
+  .row { flex-wrap: nowrap; gap: var(--k-sp-2); min-height: 55px; padding: var(--k-sp-1) 0; }
   .row > .status:not(.vh) { flex: 1 1 0; white-space: normal; }
-  .row .sp { flex: 0 0 100%; height: 0; }
-  .row .btn.primary { flex: 1 1 auto; }
-  .row > .more-btn, .row > [data-testid="cap-original"] { flex: 1 1 0; }
+  .row .sp { flex: 1 1 0; min-width: 0; }
+  .row > .first-line { flex: 0 1 auto; }
+  .row .btn.primary { flex: 0 0 auto; }
+  .row > .more-btn, .row > [data-testid="cap-original"] { flex: 0 0 auto; }
+  .row > .more-btn .car { display: none; }
+  .cap-in { padding: 0 var(--k-sp-4); }
+  .row > .chip > .chip-t { display: none; }
+  .row > .chip::after { content: attr(data-short); }
   .btn { padding: var(--k-sp-2) var(--k-sp-3); min-height: var(--k-touch); }
   .switch, .field { min-height: var(--k-touch); }
   .field select, .more .ask-input { min-height: var(--k-touch); }
@@ -105,13 +107,8 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: no-preference) { .switch input::before { transition: left 120ms ease-out; } }
 /* Round 1, W3. #5 Contact: the page's ways to reach whoever runs it, in More, two columns wide (the form, reading and
    calm sections sit beside it, so More stays short). */
-.more-part > .contact { grid-column: span 2; }
-.contact .k-rows { max-height: 180px; overflow: auto; }
+.more-part > .contact { grid-column: 1 / -1; }
 .contact-text { font-weight: 600; }
-/* Call, Write or Open in one slot, so Copy and Show on page line up row under row. */
-.contact .k-acts { justify-content: flex-start; }
-.contact-main { flex: 0 0 72px; display: inline-flex; }
-.contact-main > .btn { flex: 1 1 auto; }
 /* U-03: a link drawn as a button (Call, Write, Open) is the button's ink, never the browser's link blue */
 a.btn, a.btn:visited { color: var(--fg); text-decoration: none; }
 a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
@@ -141,7 +138,6 @@ a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
 .gist-list > .k-row > .note { grid-column: 2 / -1; }
 /* Round 2, r2-01 Claims to check: the sentences, full width, each with its reason, Show me and the web check. */
 .more-part > .claims { grid-column: 1 / -1; }
-.claims-list { max-height: 220px; overflow: auto; }
 .claim-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .claims-where { margin: 0 0 var(--k-sp-2); }
 /* Round 5, r5-07: what the marks on the page mean, one small line. The samples are drawn as the page draws them: in the
@@ -157,6 +153,12 @@ a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
 .ck { display: flex; flex-direction: column; align-items: flex-start; gap: var(--k-sp-2); margin: var(--k-sp-2) 0 var(--k-sp-1); font-size: var(--k-fs-sm); }
 .ck[data-state="none"], .ck[data-state="checking"], .ck[data-state="failed"] { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--k-sp-2) var(--k-sp-4); }
 .ck-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-3) var(--k-sp-4); }
+/* U-63 (EF-15): a verdict under its claim, across the row; the reason and the other sources behind Details */
+.k-row > .ck-under { grid-column: 1 / -1; margin: 0 0 var(--k-sp-3); padding-left: var(--k-sp-4); border-left: 2px solid var(--k-quiet); }
+.ck-details > summary { cursor: pointer; color: var(--muted); font-size: var(--k-fs-sm); min-height: 24px; }
+.ck-details[open] > summary { margin-bottom: var(--k-sp-2); }
+.ck-details > .ck-sources { margin-top: var(--k-sp-2); }
+.ck-wait-ok { font-size: var(--k-fs-sm); color: var(--muted); white-space: nowrap; }
 .ck .k-failed { margin: 0; }
 .ck-reason { margin: 0; color: var(--fg); }
 .ck-dropped { font-size: var(--k-fs-xs); color: var(--muted); }
@@ -184,11 +186,16 @@ a.btn.primary, a.btn.primary:visited { color: var(--accent-fg); }
 /* Round 3, r3-08 Ask this page: a question box under the gist, on this device only. */
 
 .ask-form { display: flex; gap: var(--k-sp-3); align-items: center; }
-.ask-input { flex: 1 1 auto; min-width: 0; min-height: var(--k-control); padding: var(--k-sp-2) var(--k-sp-4); font: inherit; color: var(--fg); background: var(--bg);
+/* U-54: the box on the strip's own ground, 40 px; the answer in a card of its own (the note ground), its chip and Show me
+   in a foot row */
+.ask-input { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: var(--k-sp-2) var(--k-sp-4); font: inherit; color: var(--fg); background: var(--k-surface);
   border: 1px solid var(--k-edge); border-radius: var(--k-radius); }
+.ask-form > .btn { min-height: 40px; }
 .ask-answer, .ask-out > .k-wait, .ask-out > .k-failed { margin-top: var(--k-sp-3); }
-.ask-text { margin: 0; font-size: var(--k-fs); }
-.ask-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-2) var(--k-sp-4); margin-top: var(--k-sp-1); }
+.ask-card { padding: var(--k-sp-4); border-radius: var(--k-radius); background: var(--note-bg); }
+.ask-card > .note { margin-top: var(--k-sp-2); }
+.ask-text { margin: 0; font-size: var(--k-fs-lg); line-height: 1.4; }
+.ask-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-sp-2) var(--k-sp-4); margin-top: var(--k-sp-3); }
 /* Round 3, r3-07: prices and dates in your terms, the currency in More. */
 .field { display: flex; align-items: center; gap: var(--k-sp-3); min-height: var(--k-control); font-size: var(--k-fs); }
 .field select { font: inherit; color: var(--fg); background: var(--k-surface); min-height: 30px; padding: 0 var(--k-sp-2); border-radius: var(--k-radius);

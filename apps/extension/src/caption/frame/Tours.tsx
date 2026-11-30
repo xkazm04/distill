@@ -13,7 +13,7 @@ import { useActions } from "./Actions";
 import { dateWords, useByline } from "./Byline";
 import type { ClaimsState } from "./Claims";
 import type { GistState } from "./Gist";
-import { ActionRow, Note, Rows, Section } from "./kit";
+import { ActionRow, Rows, Section } from "./kit";
 import { send } from "./send";
 import "./tours.css";
 
@@ -139,6 +139,14 @@ export function stepLine(run: TourRun): string {
   return `Step ${run.index + 1} of ${run.tour.items.length} · ${item.label}${gone}`;
 }
 
+/** U-60: "2 of 7 · Main point": the step's kind (its label's words before a colon), for the phone's one-row strip. */
+export function phoneStep(run: TourRun): string {
+  const item = run.tour.items[run.index];
+  if (!item) return "";
+  const kind = /^([^:]{1,24}?)(?: \d+)?:/.exec(item.label)?.[1] ?? item.label;
+  return `${run.index + 1} of ${run.tour.items.length} · ${kind}`;
+}
+
 /** The tours of the page and the one running. The contacts are read once the report is in, and again as parts come
  *  back (whether one sits in a hidden part changes). */
 export function useTours(report: CleanReport | null, gist: GistState, claims: ClaimsState): ToursState {
@@ -191,7 +199,7 @@ export function ToursSection(props: { report: CleanReport; setReport: (r: CleanR
   if (!t?.tours.length) return null;
   return (
     <Section id="cap-tours-h" title="Tours" count={t.tours.length} testid="cap-tours" className="tours">
-      <Note>Step through what Distill found on this page, one thing at a time. Nothing new is read and no AI runs.</Note>
+      {/* U-53: no standing note; each tour says what it steps through */}
       <Rows className="tours-list">
         {t.tours.map((tour) => (
           <ActionRow key={tour.id} testid="cap-tour" attrs={{ "data-tour": tour.id }} className="tour-row"
@@ -221,7 +229,9 @@ export function TourRow(props: { tours: ToursState }) {
   return (
     <>
       <span className="status tour-status" role="status" data-testid="cap-tour-status" data-tour={run.tour.id} title={line}>
-        <span className="tour-n">{head}</span>{line.slice(head.length)}
+        <span className="tour-n">{head}</span><span className="tour-long">{line.slice(head.length)}</span>
+        {/* U-60 (EF-12): on a phone the line is "2 of 7 · Main point", the kind only (the page shows the words) */}
+        <span className="tour-short" aria-hidden="true" data-short={phoneStep(run)} />
       </span>
       <span className="sp" />
       <button type="button" className="btn quiet" onClick={back} aria-disabled={run.index === 0} data-testid="cap-tour-back">Back</button>
