@@ -175,8 +175,10 @@ test("keyboard: O toggles Original from anywhere in the strip (U-67), not while 
   await frame.getByTestId("cap-more-btn").click();
   await frame.getByTestId("cap-tab-page").click();
   const ask = frame.getByTestId("cap-ask-input");
-  await ask.focus();
-  await page.keyboard.type("so");
+  await expect(ask).toBeEnabled();
+  await ask.click();
+  await expect(ask).toBeFocused();
+  await ask.pressSequentially("so");
   await expect(ask).toHaveValue("so");
   await expect(frame.getByTestId("cap-original")).toBeVisible();
   expect(await shown()).toBe(false);
