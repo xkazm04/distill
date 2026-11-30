@@ -11,7 +11,8 @@
     "e2e": "npm run build:e2e && tsc -p e2e && playwright test -c e2e/playwright.config.ts",
     "e2e:live": "npm run build:e2e && tsc -p e2e && playwright test -c e2e/playwright.live.config.ts",
     "build:public": "vite build --mode public && vite build --config vite.content.config.ts --mode public",
-    "build:e2e": "vite build --mode e2e && vite build --config vite.content.config.ts --mode e2e"
+    "build:e2e": "vite build --mode e2e && vite build --config vite.content.config.ts --mode e2e",
+    "build:film": "vite build --mode film && vite build --config vite.content.config.ts --mode film"
   },
   "dependencies": {
     "@distill/engine": "*",

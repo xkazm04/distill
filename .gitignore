@@ -23,8 +23,8 @@ google-services.json
 apps/extension/e2e/out/
 dist-public/
 dist-e2e/
+dist-film/
 apps/extension/release/
 
 # Linked registry skills are machine state (declared in .ai/manifest.yaml `skills:`)
 /.claude/skills/tiger
-docs/demo/out/

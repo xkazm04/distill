@@ -48,9 +48,12 @@ export const CONNECTED_AFTER_MS = 300;
  */
 interface FakeHelper { on: boolean; panels: Set<chrome.runtime.Port>; inbox: unknown[] }
 const fakeHelper: FakeHelper | null = import.meta.env.MODE === "e2e" ? { on: false, panels: new Set(), inbox: [] } : null;
-if (import.meta.env.MODE === "e2e") {
-  // E2E ONLY, like the fake helper: the tests cannot click the toolbar icon, so they start the caption the same way.
+if (import.meta.env.MODE === "e2e" || import.meta.env.MODE === "film") {
+  // E2E and the demo film's build only (`--mode film`, real config, dist-film/): the tests and the film's recorder
+  // cannot click the toolbar icon, so they start the caption the same way.
   (globalThis as { __distillCaption?: unknown }).__distillCaption = { start: startCaption };
+}
+if (import.meta.env.MODE === "e2e") {
   // E2E ONLY: the stand-in for Chrome's site permissions (caption/sitePermission.ts). `use()` switches it on with
   // nothing granted; `revoke()` plays the person removing the site in Chrome's settings (chrome.permissions.onRemoved).
   (globalThis as { __distillRemember?: unknown }).__distillRemember = {

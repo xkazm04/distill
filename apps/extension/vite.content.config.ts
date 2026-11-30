@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     define: defineOf(variant, surfaceOf(variant, mode)),
     build: {
       target: "es2022",
-      outDir: mode === "e2e" ? "dist-e2e" : outDirOf(variant),
+      outDir: mode === "e2e" ? "dist-e2e" : mode === "film" ? "dist-film" : outDirOf(variant),
       emptyOutDir: false,
       sourcemap: false,
       lib: { entry: "src/content.ts", name: "DistillContent", formats: ["iife"], fileName: () => "content.js" },

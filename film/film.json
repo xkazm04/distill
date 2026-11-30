@@ -1,0 +1,254 @@
+{
+  "title": "Distill: only what matters, on your device first",
+  "fps": 30,
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "voice": {
+    "role": "narrator",
+    "voiceId": "cjVigY5qzO86Huf0OWal",
+    "model": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.35,
+      "similarity": 0.75,
+      "style": 0.45
+    }
+  },
+  "breathMs": 350,
+  "maxMs": 179000,
+  "music": {
+    "cues": [
+      {
+        "id": "bed",
+        "from": {
+          "beat": "intro",
+          "edge": "start"
+        },
+        "to": {
+          "beat": "end",
+          "edge": "end"
+        },
+        "prompt": "Calm, warm, modern instrumental bed for a product demo: soft felt piano, light plucked strings, gentle pulse, hopeful and unhurried, no drums hits, no vocals, even dynamics so a voice sits on top.",
+        "gainDb": -20
+      }
+    ]
+  },
+  "style": {
+    "palette": {
+      "bg": "#FFF8F0",
+      "fg": "#371C46",
+      "accent": "#E0247F",
+      "accent2": "#11694A",
+      "muted": "#6A5476"
+    },
+    "fonts": {
+      "display": "Georgia",
+      "body": "Segoe UI",
+      "mono": "Cascadia Mono"
+    },
+    "logo": "logo.svg",
+    "radius": 14,
+    "easing": [
+      0.22,
+      0.8,
+      0.24,
+      1
+    ]
+  },
+  "beats": [
+    {
+      "id": "intro",
+      "chapter": "open",
+      "line": "The web is written for whoever made the page, not for whoever reads it. Distill turns any page, form or letter into only what matters, on your desktop or your phone.",
+      "settleMs": 9000,
+      "moments": [
+        {
+          "id": "intro-hero",
+          "tier": 1,
+          "kind": "hero",
+          "component": "IntroHero",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "usecases",
+      "chapter": "open",
+      "line": "Read a cluttered page in your own language. Fill a foreign form one plain question at a time. Check the claims in a news story. Turn a long page into a clear layout. And read a paper letter from a photo.",
+      "settleMs": 12000,
+      "moments": [
+        {
+          "id": "usecases-hero",
+          "tier": 1,
+          "kind": "hero",
+          "component": "UseCasesHero",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "arch",
+      "chapter": "open",
+      "line": "Underneath, Firebase AI Logic runs Gemini Nano on your own device first, and reaches Gemini in the cloud only when a task allows it. App Check guards every call, Remote Config steers the models, and what you type never leaves the device.",
+      "settleMs": 14000,
+      "moments": [
+        {
+          "id": "arch-hero",
+          "tier": 1,
+          "kind": "hero",
+          "component": "ArchHero",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "chapter": "demo",
+      "line": "Here's a Czech village newsletter. One click, and the clutter is gone and the page reads in English, translated right here on the laptop. The chip says where it ran: on this device.",
+      "settleMs": 6000,
+      "capture": {
+        "beat": "page-translate",
+        "targets": [
+          "[data-testid=cap-chip]"
+        ]
+      },
+      "moments": [
+        {
+          "id": "page-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Read",
+            "subtitle": "Chrome extension, Gemini Nano on device"
+          }
+        }
+      ]
+    },
+    {
+      "id": "original",
+      "chapter": "demo",
+      "line": "Nothing is lost. One control always brings back the untouched original.",
+      "settleMs": 3500,
+      "capture": {
+        "beat": "page-original"
+      }
+    },
+    {
+      "id": "form",
+      "chapter": "demo",
+      "line": "Now a Czech parking permit form. Distill offers one next step: Guide me in English.",
+      "settleMs": 3500,
+      "capture": {
+        "beat": "form-offer",
+        "targets": [
+          "[data-testid=cap-guide]"
+        ]
+      },
+      "moments": [
+        {
+          "id": "form-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Fill",
+            "subtitle": "A foreign form, step by step"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wizard",
+      "chapter": "demo",
+      "line": "The side panel asks one plain question at a time, and types each answer into the real Czech field. Your answers stay on this device. The cloud only ever sees the form's structure.",
+      "settleMs": 9000,
+      "capture": {
+        "beat": "form-wizard"
+      }
+    },
+    {
+      "id": "guide",
+      "chapter": "demo",
+      "line": "These steps come from Distill's guide library, written in advance, so no AI made them. A guide only counts as checked once a named person compares it with the official instructions.",
+      "settleMs": 4000,
+      "capture": {
+        "beat": "form-guide"
+      }
+    },
+    {
+      "id": "letter",
+      "chapter": "demo",
+      "line": "And last, a paper letter from the town hall. Take a photo, and Gemini Nano reads the image right on the device, streaming as it goes: the deadline, the amount due, and what to do.",
+      "settleMs": 9000,
+      "capture": {
+        "beat": "letter-read"
+      },
+      "moments": [
+        {
+          "id": "letter-tag",
+          "tier": 2,
+          "kind": "plate",
+          "component": "LowerThird",
+          "props": {
+            "title": "Letter",
+            "subtitle": "A photo, read on device"
+          }
+        }
+      ]
+    },
+    {
+      "id": "vision",
+      "chapter": "close",
+      "line": "Here's where this is going. Every screen you read on keeps a small model of its own. Pages arrive as they are, and your device decides what matters, protects what's private, and fits it to the screen in your hand.",
+      "settleMs": 13000,
+      "moments": [
+        {
+          "id": "vision-hero",
+          "tier": 1,
+          "kind": "hero",
+          "component": "VisionHero",
+          "props": {
+            "phase": "devices"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ideal",
+      "chapter": "close",
+      "line": "Guides that people have checked are shared with everyone. The cloud adds only what a device can't know, and asks first. Your own words and values stay with you.",
+      "settleMs": 11000,
+      "moments": [
+        {
+          "id": "ideal-hero",
+          "tier": 1,
+          "kind": "hero",
+          "component": "VisionHero",
+          "props": {
+            "phase": "architecture"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "chapter": "close",
+      "line": "Distill. Only what matters, on your own device first. Thanks for watching.",
+      "settleMs": 6500,
+      "moments": [
+        {
+          "id": "end-card",
+          "tier": 1,
+          "kind": "plate",
+          "component": "EndCard",
+          "props": {
+            "line": "Only what matters, on your own device first.",
+            "url": "distill-hybrid-ai.web.app · github.com/xkazm04/distill"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => {
     define: { ...defineOf(variant, surfaceOf(variant, mode)), "import.meta.env.VITE_GUIDE_DRAFTS": JSON.stringify(drafts ? "1" : "") },
     build: {
       target: "es2022",
-      outDir: mode === "e2e" ? "dist-e2e" : outDirOf(variant), // a test build never lands where a person loads the extension from
+      outDir: mode === "e2e" ? "dist-e2e" : mode === "film" ? "dist-film" : outDirOf(variant), // a test build never lands where a person loads the extension from
       emptyOutDir: true,
       sourcemap: false,
       rollupOptions: {
