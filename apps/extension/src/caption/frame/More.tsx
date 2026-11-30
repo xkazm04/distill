@@ -169,7 +169,11 @@ export function More(props: MoreProps) {
 
   // Until the person (or a chip) asks for a part, the part follows what the page holds: a part that fills in a moment
   // later (the product facts, read after Clean) is shown once it has something, if it is the one with the most to say.
-  const active = asked && filled.includes(asked) ? asked : pickPart(filled, preferred);
+  // A part the person chose stays chosen while its sections re-render (one may be empty for a moment, e.g. while an
+  // answer is replaced): it falls back only when it never held anything.
+  const everFilled = useRef(new Set<Part>());
+  for (const p of filled) everFilled.current.add(p);
+  const active = asked && everFilled.current.has(asked) ? asked : pickPart(filled, preferred);
 
   // The page side hears which part shows (U-53/U-57: the claim marks only while Check shows), and null when More shuts.
   useEffect(() => { if (measured) onPart?.(active); }, [measured, active, onPart]);
