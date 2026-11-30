@@ -1,3 +1,17 @@
 audio/
 take/
 out/
+# Film media stays local (videos, audio, pictures used in the film)
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.mp3
+*.wav
+*.m4a
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
