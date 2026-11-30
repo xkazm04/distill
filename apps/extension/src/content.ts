@@ -12,7 +12,8 @@ import { setComfort } from "./caption/comfort";
 import { readContacts, showContact } from "./caption/contact";
 import { formProgress, nextField } from "./caption/formCheck";
 import { applyTranslation, showSource, textBlocks, watchText } from "./caption/translate";
-import { clearClaims, markClaims, readMainText, showText } from "./caption/claims";
+import { clearClaims, markClaims, readMainText, repaintClaims, showText } from "./caption/claims";
+import { KEEP_MARKS_KEY, setMarksView, type MarksView } from "./caption/marks";
 import { setTables } from "./caption/tables";
 import { setLinks } from "./caption/links";
 import { applyPlain, plainBlocks, plainShown } from "./caption/translate";
@@ -20,7 +21,7 @@ import { readByline } from "@distill/engine";
 import { setConsent } from "./caption/consent";
 import { setDark } from "./caption/dark";
 import { setTerms, termsAside } from "./caption/terms";
-import { markActions, readActions, showAction } from "./caption/actions";
+import { markActions, readActions, repaintActions, showAction } from "./caption/actions";
 import { applyFormErrors, applyFormText, formErrors, formSource, formText, watchForm } from "./caption/formText";
 import { showExplanation } from "./caption/explain";
 import { readVideo, seek } from "./caption/video";
@@ -43,6 +44,23 @@ function doAction(actionId: string): void {
   const el = controls.get(actionId);
   if (!el || !el.isConnected) throw new Error("That button or link is no longer on the page.");
   (el as HTMLElement).click();
+}
+
+/** U-57 (D4): what asks for the quiet marks changed: the claims' and the things to do's lines drawn or taken off. */
+function marksFor(next: Partial<MarksView>): void {
+  if (!setMarksView(next)) return;
+  repaintClaims(document);
+  repaintActions(document);
+}
+
+/** "Keep marks on the page" (Settings), kept on this device: read once, then followed as it changes. */
+function followKeepMarks(): void {
+  try {
+    void chrome.storage.local.get(KEEP_MARKS_KEY).then((got) => marksFor({ keep: got[KEEP_MARKS_KEY] === true }), () => undefined);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && KEEP_MARKS_KEY in changes) marksFor({ keep: changes[KEEP_MARKS_KEY]?.newValue === true });
+    });
+  } catch { /* no storage here: the marks show only while asked for */ }
 }
 
 const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -146,6 +164,7 @@ async function handle(req: ContentRequest): Promise<unknown> {
     }
     case "distill:caption:markActions": return { marked: markActions(document, req.on) };
     case "distill:caption:showAction": return { found: showAction(document, req.id) };
+    case "distill:caption:marksFor": marksFor({ claims: req.claims, actions: req.actions }); return { ok: true };
     // ---- round 4 ----
     case "distill:caption:formText": return formText(document);
     case "distill:caption:formTranslated": return { applied: applyFormText(document, req.blocks) };
@@ -157,7 +176,10 @@ async function handle(req: ContentRequest): Promise<unknown> {
     case "distill:caption:seek": return { ok: seek(document, req.seconds) };
     case "distill:caption:product": return readProductFacts(document);
     case "distill:caption:showProduct": return { found: showProduct(document, req.id) };
-    case "distill:caption:tour": return { found: tourStep(document, req.step) };
+    case "distill:caption:tour":
+      // U-57: while a tour runs, the claims' and the things to do's lines show (the step itself is the active mark).
+      marksFor({ tour: req.step !== null });
+      return { found: tourStep(document, req.step) };
   }
 }
 
@@ -171,6 +193,7 @@ if (!window.__distillContent) {
     );
     return true; // reply asynchronously
   });
+  followKeepMarks();
 
   const stop = watchPage(window, document, (reason) => {
     const msg: PageChanged = { type: "distill:pageChanged", reason };

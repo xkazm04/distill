@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright/test";
-import { EXTENSION_ROOT, expect, test } from "./harness";
+import { EXTENSION_ROOT, expect, OUT, test } from "./harness";
 
 const ARTICLE_TITLE = "City council approves new bus routes after months of debate";
 const FORM_TITLE = "Žádost o dětský příspěvek";
@@ -162,7 +162,11 @@ test.describe("without host access", () => {
     await expect(panel.getByTestId("access-needed")).toBeVisible();
     await expect(panel.getByTestId("access-needed")).toContainText("Distill needs your OK to read this page.");
     await expect(panel.getByRole("button", { name: "Allow on all sites" })).toBeVisible();
+    // U-68: the one-page step leads, numbered, with the toolbar icon drawn; every site comes after it.
+    await expect(panel.getByTestId("access-steps")).toContainText("click the Distill icon");
+    expect(await panel.locator(".access-icon img").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(panel.getByTestId("page-error")).toHaveCount(0);
+    await panel.screenshot({ path: join(OUT, "u68-access-needed.png") });
   });
 });
 

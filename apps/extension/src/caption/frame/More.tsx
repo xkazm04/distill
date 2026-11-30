@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "./more.css";
 import { nextTab, pickPart, PART_LABEL, PARTS, type Part } from "./parts";
+import { useMarksFor } from "./pageMarks";
 
 // ---- the phone sheet (r5-08) -----------------------------------------------------------------------------------------
 
@@ -139,6 +140,8 @@ export function More(props: MoreProps) {
   // Until the person (or a chip) asks for a part, the part follows what the page holds: a part that fills in a moment
   // later (the product facts, read after Clean) is shown once it has something, if it is the one with the most to say.
   const active = asked && filled.includes(asked) ? asked : pickPart(filled, preferred);
+  // U-57: the page draws the marks of the list shown here (claims in Check, things to do in Do), none once More closes.
+  useMarksFor(active);
 
   // U-09: focus goes into More when it opens, on the part's tab (arrows from there; Tab into the part), so a keyboard
   // user does not cross the host page to reach what they just opened. Once, when the tabs are known; Esc or More's

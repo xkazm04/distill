@@ -104,6 +104,38 @@ const MEASURED = /^(p|ul|ol|dl|blockquote|div|section|article)$/;
 /** Fewer characters than this is a label or a badge, not running text. */
 const MIN_CHARS = 20;
 
+/** Text blocks a column's one measure applies to. */
+const COLUMN_TEXT = /^(p|ul|ol|dl|blockquote|h[1-6]|div|section|article|header|address|hgroup)$/;
+/** What may be wider than the text: never limited with it. */
+const WIDE = "table, pre, video, iframe, canvas, object, embed";
+
+/**
+ * U-58: the column the measured blocks share, when they are its children or sit in them, laid out as blocks (a flex
+ * or grid row of items keeps its own layout); null when there is none.
+ */
+function columnOf(boxes: readonly Element[], main: Element | null, win: Window): Element | null {
+  let col: Element | null = boxes[0]?.parentElement ?? null;
+  while (col && !boxes.every((b) => col!.contains(b))) col = col.parentElement;
+  // Only inside the main text: never the page's body or a layout around a sidebar.
+  if (!col || !main || !main.contains(col)) return null;
+  return /^(block|flow-root)$/.test(win.getComputedStyle(col).display) ? col : null;
+}
+
+const FLOW = /^(block|list-item|flow-root)$/;
+/** A block of text (a paragraph, a heading, a list, a quote, a plain wrapper of them) whose content is never wider than
+ *  `max` and that lays nothing out in rows (a flex or grid inside keeps its width). */
+function textBlock(el: Element, win: Window, max: number): boolean {
+  if (!COLUMN_TEXT.test(el.localName) || el.hasAttribute(HIDE)) return false;
+  if (!FLOW.test(win.getComputedStyle(el).display)) return false;
+  if (el.querySelector(WIDE)) return false;
+  if (Array.from(el.querySelectorAll("img, picture, svg, figure")).some((m) => m.getBoundingClientRect().width > max)) return false;
+  if (/^(div|section|article|header|hgroup)$/.test(el.localName)) {
+    const inner = Array.from(el.querySelectorAll("*")).slice(0, 200);
+    if (inner.some((e) => /flex|grid|table/.test(win.getComputedStyle(e).display))) return false;
+  }
+  return true;
+}
+
 /** Applies the layer where the main text needs it; returns how many blocks it changes when on. Run again (Stay clean
  *  after the page changed), it keeps the person's switch: off stays off. */
 export function applyComfort(ctx: CleanContext): number {
@@ -169,6 +201,7 @@ export function applyComfort(ctx: CleanContext): number {
   // One sample of the page's running text: blocks set in one font get one measure, so their right edges line up.
   const sample = body.map((el) => el.textContent ?? "").join(" ").replace(/\s+/g, " ").slice(0, 2000);
   let count = 0;
+  const measured: { box: Element; max: number }[] = [];
   for (const { block, runs } of bodyRuns) {
     const scale = pageScale > 1 ? sizeScale(dominantSize(runs)) : 1;
     // The reader may name an inline element as the block (<p><font size=1>...</font></p>): its paragraph is around it.
@@ -185,9 +218,39 @@ export function applyComfort(ctx: CleanContext): number {
     // Long lines: only running text laid out as blocks (not a row of flex or grid items).
     if (MEASURED.test(box.localName) && /^(block|list-item|flow-root)$/.test(cs.display) && wrapped && !box.hasAttribute(MEASURE)) {
       const max = measureFor({ width, avgChar: avgChar * scale });
-      if (max !== null) { box.setAttribute(MEASURE, ruleFor([`max-width: ${max}px`], MEASURE, "m")); changed = true; }
+      if (max !== null) { box.setAttribute(MEASURE, ruleFor([`max-width: ${max}px`], MEASURE, "m")); measured.push({ box, max }); changed = true; }
     }
     if (changed) { block.setAttribute(BLOCK, ""); count++; }
+  }
+  // U-58: one reading column. When two or more blocks needed the limit, every text block of their column takes the
+  // same one (the headline, headings, lists and quotes too), so the column has one right edge; tables, pictures and
+  // code stay free to be wider.
+  const column = measured.length >= 2 ? columnOf(measured.map((m) => m.box), ctx.main, win) : null;
+  if (column) {
+    const max = Math.min(...measured.map((m) => m.max));
+    const id = ruleFor([`max-width: ${max}px`], MEASURE, "m");
+    // A boxed block (a notice with its own padding or border) ends at the same right edge as the text beside it.
+    const boxed = ruleFor([`max-width: ${max}px`, "box-sizing: border-box"], MEASURE, "m");
+    const idOf = (el: Element): string => {
+      const cs = win.getComputedStyle(el);
+      const extra = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+        .reduce((n, k) => n + (parseFloat(cs[k as "paddingLeft"]) || 0), 0);
+      return extra > 0 ? boxed : id;
+    };
+    for (const child of Array.from(column.children)) {
+      if (protectedEl(child) || !textBlock(child, win, max)) continue;
+      child.setAttribute(MEASURE, idOf(child));
+    }
+    for (const { box } of measured) box.setAttribute(MEASURE, idOf(box));
+    // A paragraph that fit on one line in the wide box wraps in the column: it gets the room between lines too.
+    const wide = new Set(measured.map((m) => m.box));
+    for (const { block, runs } of bodyRuns) {
+      const box = blockOf(block, win);
+      if (wide.has(box) || !column.contains(box) || !box.hasAttribute(MEASURE) || !PARAGRAPH.test(box.localName)) continue;
+      if (box.getBoundingClientRect().width <= max + 1) continue;
+      const scale = pageScale > 1 ? sizeScale(dominantSize(runs)) : 1;
+      if (fixRuns(runs, scale, true) && !block.hasAttribute(BLOCK)) { block.setAttribute(BLOCK, ""); count++; }
+    }
   }
   // The headline and the main column's headings: as much bigger as the text grew (so they stay above it), and readable.
   for (const h of headings) {

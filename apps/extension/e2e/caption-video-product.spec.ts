@@ -91,6 +91,31 @@ test("video: a page whose description lists no times shows no chapters", async (
 const facts = (frame: import("playwright/test").Frame) => frame.getByTestId("cap-product-fact").evaluateAll((els) =>
   els.map((e) => [e.getAttribute("data-kind"), e.querySelector("[data-testid=cap-product-value]")?.textContent, e.getAttribute("data-from")]));
 
+const SEEN_WORDS: Record<string, string> = { price: "price", oldPrice: "price before", stock: "stock", delivery: "delivery", warranty: "warranty", returns: "returns" };
+/**
+ * U-66: every fact is said once. A fact whose place is in view above More is named in one line ("Price, stock ... are
+ * on the page.") instead of repeated as a row; the rest are rows, in card order, the specifications all behind their
+ * disclosure. Returns the kinds named in the line.
+ */
+async function eachFactOnce(frame: import("playwright/test").Frame, all: (string | null | undefined)[][]): Promise<string[]> {
+  const rows = await facts(frame);
+  // The rows keep the card's order and are all from the list.
+  let at = 0;
+  for (const r of rows) {
+    const i = all.findIndex((a, j) => j >= at && a.join("|") === r.join("|"));
+    expect(i, `row ${r.join(" ")}`).toBeGreaterThanOrEqual(0);
+    at = i + 1;
+  }
+  expect(rows.filter((r) => r[0] === "spec")).toEqual(all.filter((a) => a[0] === "spec"));
+  const missing = all.filter((a) => !rows.some((r) => r.join("|") === a.join("|")));
+  const seen = frame.getByTestId("cap-product-seen");
+  if (!missing.length) { await expect(seen).toHaveCount(0); return []; }
+  const line = (await seen.textContent()) ?? "";
+  for (const m of missing) expect(line.toLowerCase(), `${m[0]} named on the line`).toContain(SEEN_WORDS[m[0] as string]);
+  expect(line).toMatch(/ (is|are) on the page\. Show me the /);
+  return missing.map((m) => m[0] as string);
+}
+
 test("product (Czech shop): one card first in More, the page's words over the data's codes, Show me on each", async ({ distill }) => {
   const tab = await distill.openTab("caption-shop");
   const page = tab.page;
@@ -106,7 +131,7 @@ test("product (Czech shop): one card first in More, the page's words over the da
   await expect(frame.getByTestId("cap-tab-page")).toHaveAttribute("aria-selected", "true");
   expect(await frame.getByTestId("cap-part-page").evaluate((m) => Array.from(m.children).map((c) => c.getAttribute("data-testid")).slice(0, 3))).toContain("cap-product");
   await expect(frame.getByTestId("cap-product-name")).toHaveText("Rychlovarná konvice Teplík 1,7 l");
-  expect(await facts(frame)).toEqual([
+  const seenKinds = await eachFactOnce(frame, [
     ["price", "1 299 Kč", "page"],
     ["oldPrice", "1 599 Kč", "page"],
     ["stock", "Skladem 5 ks", "page"],
@@ -123,18 +148,27 @@ test("product (Czech shop): one card first in More, the page's words over the da
   await page.evaluate(() => scrollTo(0, 0));
   await shot(page, "r4-07-demo");
 
-  // Show me: the place on the page is outlined, then the outline goes.
+  // Show me: the place on the page is outlined, then the outline goes. A fact in view is shown from the line, one off
+  // screen from its row.
   const rows = frame.getByTestId("cap-product-fact");
-  await frame.locator("[data-testid=cap-product-fact][data-kind=warranty] [data-testid=cap-product-show]").click();
-  await expect.poll(() => located(page)).toEqual(["warranty"]);
-  await expect.poll(() => located(page), { timeout: 5_000 }).toEqual([]);
-  await frame.locator("[data-testid=cap-product-fact][data-kind=price] [data-testid=cap-product-show]").click();
+  const showOf = (kind: string) => seenKinds.includes(kind)
+    ? (kind === "price" ? frame.getByTestId("cap-product-seen-show") : null)
+    : frame.locator(`[data-testid=cap-product-fact][data-kind=${kind}] [data-testid=cap-product-show]`);
+  const warranty = showOf("warranty");
+  if (warranty) {
+    await warranty.click();
+    await expect.poll(() => located(page)).toEqual(["warranty"]);
+    await expect.poll(() => located(page), { timeout: 5_000 }).toEqual([]);
+  }
+  expect(seenKinds).toContain("price"); // the price sits at the top of the page: "Show me the price"
+  await expect(frame.getByTestId("cap-product-seen-show")).toHaveText("Show me the price");
+  await showOf("price")!.click();
   await expect.poll(() => located(page)).toEqual(["price"]);
   await showPart(frame, "cap-product-specs"); // r5-02: its part of More
   await frame.getByTestId("cap-product-specs").click();
   await frame.locator("[data-testid=cap-product-fact][data-kind=spec] [data-testid=cap-product-show]").first().click();
   await expect.poll(() => page.evaluate(() => document.querySelector("[data-distill-locate]")?.textContent)).toBe("1,7 l");
-  await expect(rows).toHaveCount(11);
+  await expect(rows).toHaveCount(11 - seenKinds.length);
 
   expect(await startCaption(distill.worker, tab.id)).toBe(false);
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("[data-distill-locate], #distill-locate-style, distill-caption").length), { timeout: 5_000 }).toBe(0);
@@ -148,7 +182,7 @@ test("product (English shop, no structured data): price and old price, stock, pe
   await frame.getByTestId("cap-more-btn").click();
   await showPart(frame, "cap-product"); // r5-02: its part of More
   await expect(frame.getByTestId("cap-product")).toBeVisible();
-  expect(await facts(frame)).toEqual([
+  await eachFactOnce(frame, [
     ["price", "£29.99", "page"],
     ["oldPrice", "£39.99", "page"],
     ["stock", "In stock", "page"],
